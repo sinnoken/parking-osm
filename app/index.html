@@ -632,7 +632,9 @@ function renewDlg(id){const L=leaseOf(id),base=L.end||today();
   const from=addDays(base,1),k=S.bills.filter(b=>b.leaseId===L.id&&!b.void&&bCov(b,L)[1]>=from).length,h=()=>{$('#rebL').hidden=!k||$('#dlgB [name=amount]').value==='';$('#rebT').textContent=`已開出的帳單中有 ${k} 張涵蓋 ${from} 或之後的日子：作廢並按新收費重開（已收的錢自動轉過去）`};onDlg('input',h);h()}
 // rent-free periods: only 月租 is waived; issued bills covering the changed days are reissued like a price change
 function freeApply(L,old,nw,msg){let nre=0;commit(()=>{L.free=(L.free||[]).filter(x=>!old||x.id!==old.id);if(nw)L.free.push(nw);L.free.sort((a,b)=>a.from.localeCompare(b.from));
-    const from=[old,nw].filter(Boolean).map(x=>x.from).sort()[0];if(spaceOf(L.spaceId))log(L.spaceId,`合約 ${L.no} ${msg}`);nre=rebill(L,from,'免租期調整，已重開');if(S.settings.autoBill!==false)issueBills([L])},'已'+msg,{fin:true,label:msg});
+    const from=[old,nw].filter(Boolean).map(x=>x.from).sort()[0];if(spaceOf(L.spaceId))log(L.spaceId,`合約 ${L.no} ${msg}`);
+    // first issue periods that now have something to charge (normal credit rules), so the reissue below only replaces the affected bills
+    if(S.settings.autoBill!==false)issueBills([L]);nre=rebill(L,from,'免租期調整，已重開')},'已'+msg,{fin:true,label:msg});
   if(nre)setTimeout(()=>toast(`已作廢 ${nre} 張帳單並按免租期重開`,{undo:true}),300);setTimeout(()=>leaseView(L.id),0)}
 function freeDlg(id,fid){const L=leaseOf(id),f=fid?(L.free||[]).find(x=>x.id===fid):null;
   openDlg((f?'修改':'新增')+'免租期 '+L.no,`<div class="g2">${fi('免租開始 *','from',f?f.from:'','date','required')}${fi('免租結束（包括這一日）*','to',f?f.to:'','date','required')}</div>${fi('原因 *','reason',f?f.reason:'','text','required placeholder="例如：新租優惠、車位維修"')}<div class="muted">只免「月租」，其他收費項目照收。已開出而涵蓋這段日子的帳單會作廢並按免租期重開，已收的錢自動轉過去。</div>`,
@@ -649,7 +651,8 @@ function reissue(L,bills,why){if(!bills.length)return{n:0,moved:0};const only=ne
   recalc();genBills([L]);const fresh=S.bills.filter(b=>!old.has(b.id));
   bills.forEach(b=>{const[a,z]=bCov(b,L);b.replacedBy=fresh.filter(n=>{const[x,y]=bCov(n,L);return x<=z&&y>=a}).map(n=>n.no)});
   fresh.forEach(n=>{const[x,y]=bCov(n,L);const src=bills.filter(b=>{const[a,z]=bCov(b,L);return x<=z&&y>=a}).map(b=>b.no);if(src.length)n.replaces=src});
-  if(only.size)applyCredit(L.tenantId,fresh.length?fresh:S.bills.filter(b=>b.leaseId===L.id),only);return{n:fresh.length,moved}}
+  // the money moved off goes only onto the bills that replace the voided ones, not onto other periods genBills filled in
+  const rep=fresh.filter(n=>n.replaces);if(only.size)applyCredit(L.tenantId,rep.length?rep:S.bills.filter(b=>b.leaseId===L.id),only);return{n:fresh.length,moved}}
 // shorten a lease to end on date: bills that run past it are reissued for the right days
 function cutLease(L,date){L.end=date;return reissue(L,S.bills.filter(b=>b.leaseId===L.id&&!b.void&&bCov(b,L)[1]>date),'合約期調整，已重開').moved}
 // daily housekeeping: a notice that has reached its date ends the lease; a lease past its end date rolls over or ends (設定)
