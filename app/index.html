@@ -651,8 +651,9 @@ function reissue(L,bills,why){if(!bills.length)return{n:0,moved:0};const only=ne
   recalc();genBills([L]);const fresh=S.bills.filter(b=>!old.has(b.id));
   bills.forEach(b=>{const[a,z]=bCov(b,L);b.replacedBy=fresh.filter(n=>{const[x,y]=bCov(n,L);return x<=z&&y>=a}).map(n=>n.no)});
   fresh.forEach(n=>{const[x,y]=bCov(n,L);const src=bills.filter(b=>{const[a,z]=bCov(b,L);return x<=z&&y>=a}).map(b=>b.no);if(src.length)n.replaces=src});
-  // the money moved off goes only onto the bills that replace the voided ones, not onto other periods genBills filled in
-  const rep=fresh.filter(n=>n.replaces);if(only.size)applyCredit(L.tenantId,rep.length?rep:S.bills.filter(b=>b.leaseId===L.id),only);return{n:fresh.length,moved}}
+  // the money moved off goes only onto the bills that replace the voided ones, not onto other periods genBills filled in;
+  // with no replacement (e.g. the whole period became rent-free) it stays with the tenant as credit
+  const rep=fresh.filter(n=>n.replaces);if(only.size&&rep.length)applyCredit(L.tenantId,rep,only);return{n:fresh.length,moved}}
 // shorten a lease to end on date: bills that run past it are reissued for the right days
 function cutLease(L,date){L.end=date;return reissue(L,S.bills.filter(b=>b.leaseId===L.id&&!b.void&&bCov(b,L)[1]>date),'合約期調整，已重開').moved}
 // daily housekeeping: a notice that has reached its date ends the lease; a lease past its end date rolls over or ends (設定)
