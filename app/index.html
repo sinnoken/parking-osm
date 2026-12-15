@@ -100,7 +100,7 @@ dialog.nofoot .dact{display:none}
 .mxtab .mxh{text-align:left;min-width:190px;position:sticky;left:0;background:var(--bg);z-index:1}.mxtab .mxh .muted{display:block;font-weight:400}
 .mxc{text-align:center;font-size:14px}.mxc button{display:flex;flex-direction:column;align-items:center;width:100%;min-height:44px;padding:4px;border:0;border-radius:8px;gap:0;white-space:nowrap;background:transparent;color:inherit}.mxc button span{font-size:13px;font-variant-numeric:tabular-nums}
 td.mxc.paid button{background:light-dark(#e3f5ec,#123524);color:light-dark(#05603a,#8be0b3)}td.mxc.unpaid button{background:light-dark(#fff4d6,#3a2e0a);color:light-dark(#6b4a00,#ffd98a)}td.mxc.partial button{background:light-dark(#dff3f7,#0d3440);color:light-dark(#0e5566,#9fe3f2)}td.mxc.overdue button{background:light-dark(#fde2e1,#401514);color:light-dark(#a3140f,#ffb4b0)}
-td.mxc.miss button{background:transparent;border:2px dashed #e6261f;color:#c81e17;font-weight:700}td.mxc.fut,td.mxc.wv,td.mxc.cont{color:var(--mut)}
+td.mxc.miss button,td.mxc.gap .gapb{background:transparent;border:2px dashed #e6261f;color:#c81e17;font-weight:700}td.mxc.gap .gapb{min-height:36px;margin-top:4px;font-size:14px}td.mxc.fut,td.mxc.wv,td.mxc.cont{color:var(--mut)}
 .mxleg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.mxleg .mxc{min-width:0;padding:2px 10px;border-radius:6px;font-size:13px}.mxleg .paid{background:light-dark(#e3f5ec,#123524)}.mxleg .unpaid{background:light-dark(#fff4d6,#3a2e0a)}.mxleg .partial{background:light-dark(#dff3f7,#0d3440)}.mxleg .overdue{background:light-dark(#fde2e1,#401514)}.mxleg .miss{border:2px dashed #e6261f}.mxleg .fut,.mxleg .wv{color:var(--mut);border:1px solid var(--line)}
 .mxtab tfoot td,.mxtab tfoot th{border-top:2px solid var(--line);font-size:14px;text-align:right}.mxtab tfoot th{text-align:left}
 .alloc{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}.arow{display:grid;grid-template-columns:auto minmax(0,1fr) 110px;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:14px}.arow input[type=checkbox]{width:18px;height:18px}.arow input[type=number]{padding:6px 8px}
@@ -279,7 +279,7 @@ td .row button{min-height:34px;padding:3px 11px;font-size:14px}
   <div class="bhead"><h1>帳單及收款</h1><div class="seg" id="bseg" role="tablist"><button data-act="bp" data-p="mx" class="on">收款表</button><button data-act="bp" data-p="list">帳單清單</button><button data-act="bp" data-p="pays">收款紀錄</button></div><span class="sp"></span><button class="pri" data-act="recv">記錄收款（對帳）</button></div>
   <div id="bp-mx" class="bp"><div class="muted">每份合約按繳費週期自動開單。這裏按月看每一期是否已繳；點格子可以收款或看帳單。</div>
     <div class="fbar"><label class="row muted" style="gap:6px">由<input type="month" id="mxFrom"></label><select id="mxN" aria-label="月數"><option value="6">6 個月</option><option value="12">12 個月</option><option value="3">3 個月</option></select><select id="mxF" aria-label="篩選"><option value="">全部合約</option><option value="due">只看有欠款或未開單</option><option value="active">只看生效中</option></select><input id="mxQ" placeholder="車位、租戶、合約編號"><span class="sp"></span><button data-act="genNow">補開缺漏帳單</button><button data-act="csvMx">匯出 CSV</button></div>
-    <div class="mxleg"><span class="mxc paid">已付</span><span class="mxc partial">部分已付</span><span class="mxc unpaid">未付</span><span class="mxc overdue">逾期</span><span class="mxc miss">未開單</span><span class="mxc fut">未到期</span><span class="mxc wv">免收</span></div>
+    <div class="mxleg"><span class="mxc paid">已付</span><span class="mxc partial">部分已付</span><span class="mxc unpaid">未付</span><span class="mxc overdue">逾期</span><span class="mxc miss">未開單</span><span class="mxc miss">部分未開單</span><span class="mxc fut">未到期</span><span class="mxc wv">免收</span></div>
     <div class="muted" id="mxSum"></div><div id="mx" class="scroll"></div></div>
   <div id="bp-list" class="bp" hidden><div class="muted" id="billSum"></div>
     <div class="fbar"><select id="fbst" aria-label="狀態"><option value="">全部狀態</option><option value="unpaid">未付</option><option value="partial">部分已付</option><option value="overdue">逾期</option><option value="paid">已付</option><option value="void">已作廢</option></select><label class="row muted" style="gap:6px">月份<input type="month" id="fbm"></label><input id="fbs" placeholder="單號、租戶、車位、合約"><span class="sp"></span><button data-act="csvBills">匯出 CSV</button><button data-act="newBill">新增雜項帳單</button></div>
@@ -1408,7 +1408,9 @@ function renderBills(){$$('#bseg [data-p]').forEach(b=>b.classList.toggle('on',b
   if(!$('#mxFrom').value)$('#mxFrom').value=ymAdd(curYM(),-((+$('#mxN').value||6)-2));if(BP==='mx')renderMx();else if(BP==='pays')renderPays();else renderBillList()}
 function mxState(L,m){const all=S.bills.filter(b=>b.leaseId===L.id),bs=all.filter(b=>b.period===m&&!b.void),m1=m+'-01',m2=monthEnd(m);
   if(bs.length){const amt=r2(bs.reduce((a,b)=>a+ +b.amount,0)),pd=r2(bs.reduce((a,b)=>a+(+b.paid||0),0)),d=r2(amt-pd),st=bs.map(bStat);
-    return{k:d<=.005?'paid':st.includes('overdue')?'overdue':pd>0?'partial':'unpaid',amt,pd,d,b:bs[0],od:Math.max(0,...bs.map(odDays))}}
+    // gap: some days of the period that starts this month are still unbilled, as leaseView warns
+    const gap=L.status==='active'&&missingPeriods(L).some(q=>q.key===m);
+    return{k:d<=.005?'paid':st.includes('overdue')?'overdue':pd>0?'partial':'unpaid',amt,pd,d,b:bs[0],od:Math.max(0,...bs.map(odDays)),gap}}
   if(L.start>m2||(L.end&&L.end<m1))return{k:'na'};
   const cv=all.find(b=>!b.void&&b.period<m&&bCov(b,L)[1]>=m1);if(cv)return{k:'cont',p:{key:cv.period}};
   if(all.some(b=>b.void&&b.noReissue&&b.period===m))return{k:'wv'};
@@ -1418,13 +1420,13 @@ const MXL={paid:'已付',overdue:'逾期',partial:'部分已付',unpaid:'未付'
 function mxLeases(months){const mEnd=monthEnd(months[months.length-1]),mStart=months[0]+'-01',q=$('#mxQ').value.trim().toLowerCase(),f=$('#mxF').value;
   return S.leases.filter(L=>L.status!=='void'&&L.start<=mEnd&&(!L.end||L.end>=mStart)).filter(L=>{const s=spaceOf(L.spaceId),t=tenOf(L.tenantId);
     if(q&&![L.no,s?.code,t?.name].join(' ').toLowerCase().includes(q))return false;if(f==='active'&&L.status!=='active')return false;
-    if(f==='due'&&!sumDue(S.bills.filter(b=>b.leaseId===L.id))&&!months.some(m=>mxState(L,m).k==='miss'))return false;return true})
+    if(f==='due'&&!sumDue(S.bills.filter(b=>b.leaseId===L.id))&&!months.some(m=>{const x=mxState(L,m);return x.k==='miss'||x.gap}))return false;return true})
     .sort((a,b)=>(spaceOf(a.spaceId)?.code||'').localeCompare(spaceOf(b.spaceId)?.code||'',undefined,{numeric:true})||a.start.localeCompare(b.start))}
 function renderMx(){const n=+$('#mxN').value||6,from=$('#mxFrom').value,months=[...Array(n)].map((_,i)=>ymAdd(from,i)),ls=mxLeases(months),col=months.map(()=>({a:0,p:0,miss:0}));
   const cell=(L,m,i)=>{const x=mxState(L,m);if(x.k==='na')return'<td class="mxc na"></td>';if(x.k==='cont')return`<td class="mxc cont" title="包含在 ${x.p.key} 起的一期">↳</td>`;
     if(x.k==='miss'){col[i].miss++;return`<td class="mxc miss"><button data-act="lGen" data-id="${L.id}" title="按合約補開這一期">未開單</button></td>`}
-    if(x.k==='wv'||x.k==='fut')return`<td class="mxc ${x.k}">${MXL[x.k]}</td>`;col[i].a+=x.amt;col[i].p+=x.pd;
-    return`<td class="mxc ${x.k}"><button data-act="mxCell" data-id="${x.b.id}"><b>${x.k==='overdue'?`逾期 ${x.od} 日`:MXL[x.k]}</b><span>${x.k==='paid'?money(x.amt):'欠 '+money(x.d)}</span></button></td>`};
+    if(x.k==='wv'||x.k==='fut')return`<td class="mxc ${x.k}">${MXL[x.k]}</td>`;col[i].a+=x.amt;col[i].p+=x.pd;if(x.gap)col[i].miss++;
+    return`<td class="mxc ${x.k}${x.gap?' gap':''}"><button data-act="mxCell" data-id="${x.b.id}"><b>${x.k==='overdue'?`逾期 ${x.od} 日`:MXL[x.k]}</b><span>${x.k==='paid'?money(x.amt):'欠 '+money(x.d)}</span></button>${x.gap?`<button class="gapb" data-act="lGen" data-id="${L.id}" title="這一期有部分日子未開單；按合約補開">部分未開單</button>`:''}</td>`};
   const body=ls.map(L=>{const s=spaceOf(L.spaceId),t=tenOf(L.tenantId),due=sumDue(S.bills.filter(b=>b.leaseId===L.id));
     return`<tr><th class="mxh"><a class="lk" data-act="leaseView" data-id="${L.id}"><b>${esc(s?s.code:'—')}</b> ${esc(t?t.name:bTen({tenantId:L.tenantId}))}</a><span class="muted">${esc(L.no)} · ${CYC[L.cycle]||'每月'} ${money(monthlyNow(L))}${L.status!=='active'?' · 已完結':''}</span></th>${months.map((m,i)=>cell(L,m,i)).join('')}
     <td class="n mxt">${due?`<button class="lk" data-act="recv" data-id="${L.tenantId}" style="color:var(--red)">${money(due)}</button>`:'—'}</td></tr>`}).join('');
@@ -1555,7 +1557,7 @@ const acts0={
   leaseTodo:()=>{show('leases');$('#flS').value='todo';renderLeases()},leaseView:el=>leaseView(el.dataset.id),lEdit:el=>leaseEditDlg(el.dataset.id),lCharge:el=>chargeDlg(el.dataset.id),lRenew:el=>renewDlg(el.dataset.id),lDep:el=>depDlg(el.dataset.id),lEnd:el=>endLeaseDlg(el.dataset.id),
   lGen:el=>{const L=leaseOf(el.dataset.id);let n=0;commit(()=>{n=genBills([L])},null,{label:'補開帳單 '+L.no,fin:true});toast(n?`已補開 ${n} 張帳單`:'沒有缺漏的帳單',{undo:!!n});if(dlg.open)setTimeout(()=>leaseView(L.id),0)},
   recv:el=>recvDlg(el.dataset.id||''),payRcpt:el=>payRcptDlg(el.dataset.id),payVoid:el=>payVoidDlg(el.dataset.id),mxCell:el=>billMenu(el.dataset.id),
-  csvMx:()=>{const n=+$('#mxN').value||6,months=[...Array(n)].map((_,i)=>ymAdd($('#mxFrom').value,i)),ls=mxLeases(months);dl('收款表-'+today()+'.csv',csv([['合約','車位','租戶',...months,'累計欠款'],...ls.map(L=>[L.no,spaceOf(L.spaceId)?.code,tenOf(L.tenantId)?.name,...months.map(m=>{const x=mxState(L,m);return x.k==='paid'?'已付 '+x.amt:['unpaid','partial','overdue'].includes(x.k)?MXL[x.k]+' 欠 '+x.d:MXL[x.k]}),sumDue(S.bills.filter(b=>b.leaseId===L.id))])]),'text/csv')},
+  csvMx:()=>{const n=+$('#mxN').value||6,months=[...Array(n)].map((_,i)=>ymAdd($('#mxFrom').value,i)),ls=mxLeases(months);dl('收款表-'+today()+'.csv',csv([['合約','車位','租戶',...months,'累計欠款'],...ls.map(L=>[L.no,spaceOf(L.spaceId)?.code,tenOf(L.tenantId)?.name,...months.map(m=>{const x=mxState(L,m);return(x.k==='paid'?'已付 '+x.amt:['unpaid','partial','overdue'].includes(x.k)?MXL[x.k]+' 欠 '+x.d:MXL[x.k])+(x.gap?'（部分未開單）':'')}),sumDue(S.bills.filter(b=>b.leaseId===L.id))])]),'text/csv')},
   csvPays:()=>dl('收款紀錄-'+today()+'.csv',csv([['收據號','日期','付款人','方式','參考編號','金額','沖銷帳單','沖正'],...S.pays.map(p=>[p.no,p.date,tenOf(p.tenantId)?.name||p.tenantName,p.method,p.ref,p.amount,p.refund?'退還預收':p.alloc.map(a=>a.refund?'已退還 '+a.amount:(S.bills.find(b=>b.id===a.billId)?.no||'?')+' '+a.amount).join('; '),p.void])]),'text/csv'),
   csvLeases:()=>dl('合約-'+today()+'.csv',csv([['合約','車位','租戶','起租','完約','狀態','週期','繳費日','每月收費',rg().dep+'結餘','未付'],...S.leases.map(L=>[L.no,spaceOf(L.spaceId)?.code,tenOf(L.tenantId)?.name,L.start,L.end,leaseStat(L)[0],CYC[L.cycle],L.dueDay,monthlyNow(L),depBal(L),sumDue(S.bills.filter(b=>b.leaseId===L.id))])]),'text/csv'),
   bulkClear:()=>{bsel.clear();renderBills()},
