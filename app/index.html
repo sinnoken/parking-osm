@@ -757,7 +757,8 @@ function tenantView(id){const t=tenOf(id);if(!t)return;const ls=S.leases.filter(
 
 /* ---------- parking sessions (進出紀錄): every stay is a record; the space only mirrors the car that is on it now ---------- */
 const USE={monthly:'月租位',visitor:'臨停位',both:'兩用'};
-const plateKey=p=>String(p||'').toUpperCase().replace(/\s/g,'');
+// plates match ignoring case, spaces and '-' (TTA7766 = TTA-7766); the stored spelling is kept
+const plateKey=p=>String(p||'').toUpperCase().replace(/[\s-]/g,'');
 const tenantOfPlate=pl=>{const k=plateKey(pl);return k?S.tenants.find(t=>!t.archived&&(t.plates||'').split(',').some(x=>plateKey(x)===k)):null};
 const sessOf=id=>id?S.sessions.find(x=>x.id===id):null;
 const openSess=()=>S.sessions.filter(x=>!x.out&&!x.void);
@@ -1601,7 +1602,7 @@ $('#ft').addEventListener('input',renderTenants);$('#ftA').addEventListener('cha
 /* ---------- global search: plate, code, tenant, phone — with direct actions ---------- */
 let qIdx=0;
 function qRender(){const q=$('#q').value.trim().toLowerCase(),r=$('#qres');if(!q){r.style.display='none';return}
-  const qn=q.replace(/\s/g,''),match=v=>{v=String(v||'').toLowerCase();return v.includes(q)||v.replace(/\s/g,'').includes(qn)};
+  const qn=q.replace(/[\s-]/g,''),match=v=>{v=String(v||'').toLowerCase();return v.includes(q)||!!qn&&v.replace(/[\s-]/g,'').includes(qn)};
   const sp=S.spaces.filter(s=>[s.code,s.plate,tenOf(s.tenantId)?.name,tenOf(s.tenantId)?.plates].some(match)).slice(0,8);
   const ten=S.tenants.filter(t=>!t.archived&&[t.name,t.phone,t.email,t.plates,t.company].some(match)).slice(0,5);
   const act=s=>`<span class="qa">${s.since?`<button data-act="qOut" data-id="${s.id}">離場</button>`:s.status!=='maint'?`<button data-act="qIn" data-id="${s.id}">進場</button>`:''}${owed(b=>b.spaceId===s.id)?`<button data-act="qBill" data-id="${s.id}">收款</button>`:''}</span>`;
