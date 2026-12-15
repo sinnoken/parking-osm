@@ -1472,8 +1472,9 @@ function mxState(L,m,miss){const all=S.bills.filter(b=>b.leaseId===L.id),bs=all.
   const cv=all.find(b=>!b.void&&b.period<m&&bCov(b,L)[1]>=m1);if(cv)return{k:'cont',p:{key:cv.period}};
   if(all.some(b=>b.void&&b.noReissue&&b.period===m))return{k:'wv'};
   const c=+L.cycle||1,p=leasePeriods(L,m2).find(x=>m>=x.key&&m<=ymAdd(x.key,c-1));if(!p)return{k:'na'};if(p.key!==m)return{k:'cont',p};
-  if(!periodLines(L,p).length)return{k:'free'};return p.a<=issueLimit()?{k:'miss'}:{k:'fut'}}
-const MXL={paid:'已付',overdue:'逾期',partial:'部分已付',unpaid:'未付',miss:'未開單',wv:'免收',free:'免租',fut:'未到期',cont:'',na:''};
+  // nothing to charge: rent-free only if the period meets a rent-free range, otherwise (e.g. all charges at 0) just a dash
+  if(!periodLines(L,p).length)return{k:(L.free||[]).some(f=>f.from<=p.b&&f.to>=p.a)?'free':'nil'};return p.a<=issueLimit()?{k:'miss'}:{k:'fut'}}
+const MXL={paid:'已付',overdue:'逾期',partial:'部分已付',unpaid:'未付',miss:'未開單',wv:'免收',free:'免租',nil:'—',fut:'未到期',cont:'',na:''};
 function mxLeases(months){const mEnd=monthEnd(months[months.length-1]),mStart=months[0]+'-01',q=$('#mxQ').value.trim().toLowerCase(),f=$('#mxF').value;
   return S.leases.filter(L=>L.status!=='void'&&L.start<=mEnd&&(!L.end||L.end>=mStart)).filter(L=>{const s=spaceOf(L.spaceId),t=tenOf(L.tenantId);
     if(q&&![L.no,s?.code,t?.name].join(' ').toLowerCase().includes(q))return false;if(f==='active'&&L.status!=='active')return false;
@@ -1482,7 +1483,7 @@ function mxLeases(months){const mEnd=monthEnd(months[months.length-1]),mStart=mo
 function renderMx(){const n=+$('#mxN').value||6,from=$('#mxFrom').value,months=[...Array(n)].map((_,i)=>ymAdd(from,i)),ls=mxLeases(months),col=months.map(()=>({a:0,p:0,miss:0}));
   const cell=(L,m,i,miss)=>{const x=mxState(L,m,miss);if(x.k==='na')return'<td class="mxc na"></td>';if(x.k==='cont')return`<td class="mxc cont" title="包含在 ${x.p.key} 起的一期">↳</td>`;
     if(x.k==='miss'){col[i].miss++;return`<td class="mxc miss"><button data-act="lGen" data-id="${L.id}" title="按合約補開這一期">未開單</button></td>`}
-    if(x.k==='wv'||x.k==='fut'||x.k==='free')return`<td class="mxc ${x.k==='free'?'wv':x.k}">${MXL[x.k]}</td>`;col[i].a+=x.amt;col[i].p+=x.pd;if(x.gap)col[i].miss++;
+    if(x.k==='wv'||x.k==='fut'||x.k==='free'||x.k==='nil')return`<td class="mxc ${x.k==='free'||x.k==='nil'?'wv':x.k}">${MXL[x.k]}</td>`;col[i].a+=x.amt;col[i].p+=x.pd;if(x.gap)col[i].miss++;
     return`<td class="mxc ${x.k}${x.gap?' gap':''}"><button data-act="mxCell" data-id="${x.b.id}"><b>${x.k==='overdue'?`逾期 ${x.od} 日`:MXL[x.k]}</b><span>${x.k==='paid'?money(x.amt):'欠 '+money(x.d)}</span></button>${x.gap?`<button class="gapb" data-act="lGen" data-id="${L.id}" title="這一期有部分日子未開單；按合約補開">部分未開單</button>`:''}</td>`};
   const body=ls.map(L=>{const s=spaceOf(L.spaceId),t=tenOf(L.tenantId),due=sumDue(S.bills.filter(b=>b.leaseId===L.id));
     return`<tr><th class="mxh"><a class="lk" data-act="leaseView" data-id="${L.id}"><b>${esc(s?s.code:'—')}</b> ${esc(t?t.name:bTen({tenantId:L.tenantId}))}</a><span class="muted">${esc(L.no)} · ${CYC[L.cycle]||'每月'} ${money(monthlyNow(L))}${L.status!=='active'?' · 已完結':''}</span></th>${(miss=>months.map((m,i)=>cell(L,m,i,miss)).join(''))(L.status==='active'?missingPeriods(L):[])}
