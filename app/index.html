@@ -406,7 +406,9 @@ function normalize(o){if(!o||typeof o!=='object'||!Array.isArray(o.spaces))throw
   if(!Array.isArray(o.leases)){o.leases=[];o.lseq=0;o.spaces.forEach(s=>{if(!s.tenantId)return;const tb=o.bills.filter(b=>b.spaceId===s.id&&b.tenantId===s.tenantId&&b.period).map(b=>b.period).sort(),start=s.start||(tb[0]?tb[0]+'-01':fmt(new Date())),daily=s.plan==='daily';
     const L={id:uid(),no:'L-'+String(++o.lseq).padStart(3,'0'),spaceId:s.id,tenantId:s.tenantId,start,end:s.end||'',status:'active',endedOn:'',cycle:1,dueDay:+o.settings.dueDay||15,charges:[{id:uid(),item:'月租',amount:(+s.rate||0)*(daily?30:1),from:start,to:''}],dep:+s.deposit?[{id:uid(),date:start,type:'收取',amount:+s.deposit,notes:'由舊資料轉入'}]:[],depAgreed:+s.deposit||0,notes:daily?'由日租轉為月租（日租 × 30）':'',created:start};o.leases.push(L);
     o.bills.forEach(b=>{if(b.spaceId===s.id&&b.tenantId===s.tenantId&&!b.leaseId&&/^(月租|日租)/.test(b.desc||'')){b.leaseId=L.id;if(!b.periodEnd&&b.period)b.periodEnd=monthEnd(b.period)}})})}
-  o.leases=o.leases.filter(L=>L&&L.spaceId&&L.start).map(L=>{const n=Object.assign({cycle:1,dueDay:15,charges:[],dep:[],notes:'',status:'active',end:'',endedOn:'',depAgreed:0},L);n.cycle=[1,3,12].includes(+n.cycle)?+n.cycle:1;n.charges=n.charges.filter(c=>c&&c.item).map(c=>({id:c.id||uid(),item:String(c.item),amount:num(c.amount,0),from:c.from||'',to:c.to||''}));return n});o.lseq=num(o.lseq,o.leases.length);
+  o.leases=o.leases.filter(L=>L&&L.spaceId&&L.start).map(L=>{const n=Object.assign({cycle:1,dueDay:15,charges:[],dep:[],notes:'',status:'active',end:'',endedOn:'',depAgreed:0},L);n.cycle=[1,3,12].includes(+n.cycle)?+n.cycle:1;n.charges=n.charges.filter(c=>c&&c.item).map(c=>({id:c.id||uid(),item:String(c.item),amount:num(c.amount,0),from:c.from||'',to:c.to||''}));
+    // rent-free periods (older data has none)
+    n.free=(Array.isArray(n.free)?n.free:[]).filter(f=>f&&f.from&&f.to&&f.from<=f.to).map(f=>({id:String(f.id||uid()),from:String(f.from),to:String(f.to),reason:String(f.reason||'')}));return n});o.lseq=num(o.lseq,o.leases.length);
   if(!Array.isArray(o.pays)){o.pays=[];o.bills.forEach(b=>{if(b.paidOn&&!b.void)o.pays.push({id:uid(),no:b.rcNo||('RC-'+(++o.rseq)),date:b.paidOn,method:b.method||'',ref:'',notes:'',tenantId:b.tenantId,tenantName:b.tenantName,amount:+b.amount,alloc:[{billId:b.id,amount:+b.amount}],void:''})})}
   o.pays=o.pays.filter(p=>p&&p.date).map(p=>Object.assign({alloc:[],method:'',ref:'',void:'',tenantId:''},p));
   // stays: older data kept the car on the space only; give each car on site a record
@@ -520,9 +522,11 @@ function gaps(a,b,cov){const out=[];let cur=a;for(const[x,y]of cov){if(cur>b)bre
 // calendar-aligned periods: the first one starts on the lease start date, the last one ends on the lease end date
 function leasePeriods(L,until){const out=[],c=+L.cycle||1,last=L.end||'9999-12-31';let ym=L.start.slice(0,7);
   for(let i=0;i<600;i++){const ps=ym+'-01',pe=monthEnd(ymAdd(ym,c-1));if(ps>until||ps>last)break;const a=L.start>ps?L.start:ps,b=last<pe?last:pe;if(a<=b)out.push({key:ym,ps,pe,a,b});ym=ymAdd(ym,c)}return out}
+// days from a to b that fall in the lease's rent-free periods
+const freeDays=(L,a,b)=>(L.free||[]).reduce((n,f)=>{const x=f.from>a?f.from:a,y=f.to<b?f.to:b;return x<=y?n+dayDiff(x,y)+1:n},0);
 function periodLines(L,p){const pd=dayDiff(p.ps,p.pe)+1,c=+L.cycle||1;
-  return L.charges.map(ch=>{const a=ch.from&&ch.from>p.a?ch.from:p.a,b=ch.to&&ch.to<p.b?ch.to:p.b;if(a>b||!(+ch.amount))return null;const d=dayDiff(a,b)+1;
-    return{item:ch.item+(c>1?` × ${c} 個月`:'')+(d<pd?`（按日計 ${d}/${pd} 日）`:''),amount:r2(+ch.amount*c*d/pd)}}).filter(Boolean)}
+  return L.charges.map(ch=>{const a=ch.from&&ch.from>p.a?ch.from:p.a,b=ch.to&&ch.to<p.b?ch.to:p.b;if(a>b||!(+ch.amount))return null;const fr=ch.item==='月租'?freeDays(L,a,b):0,d=dayDiff(a,b)+1-fr;if(d<=0)return null;
+    return{item:ch.item+(c>1?` × ${c} 個月`:'')+(d<pd?`（按日計 ${d}/${pd} 日${fr?`，免租 ${fr} 日`:''}）`:''),amount:r2(+ch.amount*c*d/pd)}}).filter(Boolean)}
 const leaseDue=(L,p)=>{const d=p.key+'-'+p2(+L.dueDay||+S.settings.dueDay||15);return d<p.a?p.a:d};
 const issueLimit=()=>addDays(today(),+S.settings.issueAhead||0);
 function mkLeaseBill(L,p,lines){const t=tenOf(L.tenantId),c=+L.cycle||1,fa=L.start>p.ps?L.start:p.ps,fb=L.end&&L.end<p.pe?L.end:p.pe,part=p.a!==fa||p.b!==fb;
@@ -564,7 +568,7 @@ function refundDlg(tid){const cr=credit(tid),t=tenOf(tid);if(!(cr>0))return toas
 /* --- renting --- */
 const yearEnd=st=>{const d=new Date(st+'T00:00');d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);return fmt(d)};
 function newLease(o){const L={id:uid(),no:'L-'+p3(++S.lseq),spaceId:o.spaceId,tenantId:o.tenantId,start:o.start,end:o.end||'',status:'active',endedOn:'',cycle:+o.cycle||1,dueDay:+o.dueDay||+S.settings.dueDay||15,
-  charges:o.charges.filter(c=>c.item&&+c.amount>0).map(c=>({id:uid(),item:c.item,amount:r2(+c.amount),from:o.start,to:''})),dep:[],notes:o.notes||'',created:today()};
+  charges:o.charges.filter(c=>c.item&&+c.amount>0).map(c=>({id:uid(),item:c.item,amount:r2(+c.amount),from:o.start,to:''})),dep:[],free:[],notes:o.notes||'',created:today()};
   if(+o.deposit>0&&o.depPaid)L.dep.push({id:uid(),date:o.start<today()?o.start:today(),type:'收取',amount:r2(+o.deposit),notes:''});L.depAgreed=r2(+o.deposit||0);S.leases.push(L);return L}
 function rentDlg(id){const s=spaceOf(id),d=S.settings,rate=s.type==='電單車'?Math.round(d.monthly/4):+d.monthly,has=S.tenants.some(t=>!t.archived),cur=curLease(id),st0=cur&&cur.end?addDays(cur.end,1):today();
   if(s.use==='visitor')return toast(`${s.code} 是臨停位，要先把租用方式改為月租位或兩用`);if(cur&&!cur.end)return toast(`${s.code} 的合約 ${cur.no} 是不定期，要先設定完約日或退租，才可以預約下一位租戶`);
@@ -594,6 +598,7 @@ function leaseView(id){const L=leaseOf(id);if(!L)return;const s=spaceOf(L.spaceI
   <div class="kv"><div><span>期間</span><b>${esc(L.start)} 至 ${esc(L.end||'不定期')}${L.endedOn?'（'+esc(L.endedOn)+' 退租）':''}</b></div><div><span>繳費</span><b>${CYC[L.cycle]||'每月'}，每期 ${L.dueDay} 號到期</b></div>
     <div><span>${rg().dep}</span><b>結餘 ${money(depBal(L))}${L.depAgreed?`（合約 ${money(L.depAgreed)}）`:''}</b></div><div><span>未付</span><b style="color:${due?'var(--red)':'inherit'}">${money(due)}</b></div></div>
   <div><b>收費項目（每月）</b><table class="mini">${L.charges.map(c=>`<tr><td>${esc(c.item)}</td><td class="n">${money(c.amount)}</td><td class="muted">${esc(c.from||L.start)} 至 ${esc(c.to||L.end||'今後')}</td></tr>`).join('')}</table></div>
+  ${(L.free||[]).length||L.status==='active'?`<div><b>免租期</b>${(L.free||[]).length?`<table class="mini">${[...L.free].sort((a,b)=>a.from.localeCompare(b.from)).map(f=>`<tr><td>${esc(f.from)} 至 ${esc(f.to)}</td><td class="n">${dayDiff(f.from,f.to)+1} 日</td><td class="muted">${esc(f.reason)}</td>${L.status==='active'?`<td class="n"><button type="button" data-act="lFree" data-id="${L.id}" data-f="${f.id}">修改</button> <button type="button" class="danger" data-act="lFreeDel" data-id="${L.id}" data-f="${f.id}">刪除</button></td>`:''}</tr>`).join('')}</table>`:''}${L.status==='active'?`<button type="button" data-act="lFree" data-id="${L.id}">＋ 新增免租期</button>`:''}</div>`:''}
   ${miss.length?`<div class="warnbox">${miss.length} 期應開而未開（${esc(miss.map(p=>p.key).join('、'))}）。<button type="button" data-act="lGen" data-id="${L.id}">立即開單</button></div>`:''}
   ${L.noticeOn?`<div class="warnbox">${esc(L.noticeOn)} 已通知退租：合約會在 ${esc(L.end)} 後完結。</div>`:''}${L.rolledFrom?`<div class="muted">已於 ${esc(L.rolledFrom)} 過完約日，自動轉為不定期。</div>`:''}${L.voidReason?`<div class="muted">撤銷原因：${esc(L.voidReason)}</div>`:''}
   ${L.prev||L.next?`<div class="muted">${L.prev?`由 <a class="lk" style="display:inline" data-act="leaseView" data-id="${L.prev}">${esc(leaseOf(L.prev)?.no||'')}</a> 轉入 `:''}${L.next?`已轉到 <a class="lk" style="display:inline" data-act="leaseView" data-id="${L.next}">${esc(leaseOf(L.next)?.no||'')}</a>`:''}</div>`:''}
@@ -616,6 +621,18 @@ function renewDlg(id){const L=leaseOf(id),base=L.end||today();
   fd=>{if(fd.end<=base)return dlgErr('新的完約日要遲於 '+base);let nre=0;commit(()=>{const from=addDays(base,1);L.end=fd.end;if(fd.amount!==''){const r=L.charges.find(c=>c.item==='月租'&&!c.to);if(r)r.to=base;L.charges.push({id:uid(),item:'月租',amount:r2(+fd.amount),from,to:''});if(fd.reb)nre=rebill(L,from)}syncSpaces();if(spaceOf(L.spaceId))log(L.spaceId,`合約 ${L.no} 續約至 ${fd.end}`+(fd.amount!==''?`，月租由 ${from} 起改為 ${money(fd.amount)}`:''));if(S.settings.autoBill!==false)issueBills([L])},'已續約至 '+fd.end,{fin:true});if(nre)setTimeout(()=>toast(`已作廢 ${nre} 張帳單並按新收費重開`,{undo:true}),300);setTimeout(()=>leaseView(id),0)},'確認續約');
   // same as chargeDlg: say how many issued bills the new rent reaches, and offer to reissue them
   const from=addDays(base,1),k=S.bills.filter(b=>b.leaseId===L.id&&!b.void&&bCov(b,L)[1]>=from).length,h=()=>{$('#rebL').hidden=!k||$('#dlgB [name=amount]').value==='';$('#rebT').textContent=`已開出的帳單中有 ${k} 張涵蓋 ${from} 或之後的日子：作廢並按新收費重開（已收的錢自動轉過去）`};onDlg('input',h);h()}
+// rent-free periods: only 月租 is waived; issued bills covering the changed days are reissued like a price change
+function freeApply(L,old,nw,msg){let nre=0;commit(()=>{L.free=(L.free||[]).filter(x=>!old||x.id!==old.id);if(nw)L.free.push(nw);L.free.sort((a,b)=>a.from.localeCompare(b.from));
+    const from=[old,nw].filter(Boolean).map(x=>x.from).sort()[0];if(spaceOf(L.spaceId))log(L.spaceId,`合約 ${L.no} ${msg}`);nre=rebill(L,from,'免租期調整，已重開');if(S.settings.autoBill!==false)issueBills([L])},'已'+msg,{fin:true,label:msg});
+  if(nre)setTimeout(()=>toast(`已作廢 ${nre} 張帳單並按免租期重開`,{undo:true}),300);setTimeout(()=>leaseView(L.id),0)}
+function freeDlg(id,fid){const L=leaseOf(id),f=fid?(L.free||[]).find(x=>x.id===fid):null;
+  openDlg((f?'修改':'新增')+'免租期 '+L.no,`<div class="g2">${fi('免租開始 *','from',f?f.from:'','date','required')}${fi('免租結束（包括這一日）*','to',f?f.to:'','date','required')}</div>${fi('原因 *','reason',f?f.reason:'','text','required placeholder="例如：新租優惠、車位維修"')}<div class="muted">只免「月租」，其他收費項目照收。已開出而涵蓋這段日子的帳單會作廢並按免租期重開，已收的錢自動轉過去。</div>`,
+  fd=>{if(!fd.from||!fd.to)return dlgErr('請填寫免租開始和結束日期');if(fd.to<fd.from)return dlgErr('免租結束不能早於開始');if(fd.from<L.start)return dlgErr('免租期不能早於起租日 '+L.start);if(L.end&&fd.to>L.end)return dlgErr('免租期不能遲於完約日 '+L.end);
+    const why=fd.reason.trim();if(!why)return dlgErr('請填寫原因');const clash=(L.free||[]).find(x=>x.id!==fid&&x.from<=fd.to&&x.to>=fd.from);if(clash)return dlgErr(`與另一段免租期（${clash.from} 至 ${clash.to}）重疊`);
+    freeApply(L,f,{id:f?f.id:uid(),from:fd.from,to:fd.to,reason:why},`${f?'修改':'新增'}免租期 ${fd.from} 至 ${fd.to}（${why}）`)},f?'儲存':'新增')}
+function freeDelDlg(id,fid){const L=leaseOf(id),f=(L.free||[]).find(x=>x.id===fid);if(!f)return;
+  openDlg('刪除免租期 '+L.no,`<p style="margin:0">刪除 ${esc(f.from)} 至 ${esc(f.to)} 的免租期（${esc(f.reason)}）？已開出而涵蓋這段日子的帳單會作廢，並按正常月租重開。</p>`,
+  ()=>freeApply(L,f,null,`刪除免租期 ${f.from} 至 ${f.to}（${f.reason}）`),'確定刪除',{danger:true})}
 // void lease bills (keeping the record), take their money off, reissue for the days that are now uncovered, and put that same money on the new bills
 function reissue(L,bills,why){if(!bills.length)return{n:0,moved:0};const only=new Map();let moved=0;const old=new Set(S.bills.map(b=>b.id));
   // remember how much was taken off each payment: only that much goes back on the new bills, the rest of the tenant's credit stays put
@@ -685,8 +702,8 @@ function pickSpaceDlg(){const ok=S.spaces.filter(s=>s.status!=='maint'&&s.use!==
   openDlg('新增合約：選擇車位',`${fs('車位 *','sid','',[['','— 請選擇 —'],...ok.map(s=>{const c=curLease(s.id);return[s.id,s.code+(c?`（現租至 ${c.end}，可預約 ${addDays(c.end,1)} 起）`:'（空置）')]})])}<div class="muted">只列出可以出租、或現有合約有完約日而可以預約的車位。</div>`,
   fd=>{if(!fd.sid)return dlgErr('請選擇車位');setTimeout(()=>rentDlg(fd.sid),0)},'下一步')}
 // after a price change, issued bills that cover days from the change are voided and reissued at the new price
-function rebill(L,from){const bs=S.bills.filter(b=>b.leaseId===L.id&&!b.void&&bCov(b,L)[1]>=from).filter(b=>{const[a,z]=bCov(b,L),c=+b.cyc||+L.cycle||1,amt=r2(periodLines({...L,cycle:c},{key:b.period,ps:b.period+'-01',pe:monthEnd(ymAdd(b.period,c-1)),a,b:z}).reduce((x,l)=>x+l.amount,0));return Math.abs(amt-+b.amount)>=.005});
-  return reissue(L,bs,'改價，已按新收費重開').n?bs.length:0}
+function rebill(L,from,why='改價，已按新收費重開'){const bs=S.bills.filter(b=>b.leaseId===L.id&&!b.void&&bCov(b,L)[1]>=from).filter(b=>{const[a,z]=bCov(b,L),c=+b.cyc||+L.cycle||1,amt=r2(periodLines({...L,cycle:c},{key:b.period,ps:b.period+'-01',pe:monthEnd(ymAdd(b.period,c-1)),a,b:z}).reduce((x,l)=>x+l.amount,0));return Math.abs(amt-+b.amount)>=.005});
+  return reissue(L,bs,why).n?bs.length:0}
 
 /* --- bills --- */
 function billDlg(id,preset={}){const b=id?S.bills.find(x=>x.id===id):Object.assign({spaceId:'',tenantId:'',period:curYM(),desc:'',amount:'',due:addDays(today(),14),notes:''},preset);
@@ -1440,8 +1457,8 @@ function mxState(L,m,miss){const all=S.bills.filter(b=>b.leaseId===L.id),bs=all.
   const cv=all.find(b=>!b.void&&b.period<m&&bCov(b,L)[1]>=m1);if(cv)return{k:'cont',p:{key:cv.period}};
   if(all.some(b=>b.void&&b.noReissue&&b.period===m))return{k:'wv'};
   const c=+L.cycle||1,p=leasePeriods(L,m2).find(x=>m>=x.key&&m<=ymAdd(x.key,c-1));if(!p)return{k:'na'};if(p.key!==m)return{k:'cont',p};
-  return p.a<=issueLimit()?{k:'miss'}:{k:'fut'}}
-const MXL={paid:'已付',overdue:'逾期',partial:'部分已付',unpaid:'未付',miss:'未開單',wv:'免收',fut:'未到期',cont:'',na:''};
+  if(!periodLines(L,p).length)return{k:'free'};return p.a<=issueLimit()?{k:'miss'}:{k:'fut'}}
+const MXL={paid:'已付',overdue:'逾期',partial:'部分已付',unpaid:'未付',miss:'未開單',wv:'免收',free:'免租',fut:'未到期',cont:'',na:''};
 function mxLeases(months){const mEnd=monthEnd(months[months.length-1]),mStart=months[0]+'-01',q=$('#mxQ').value.trim().toLowerCase(),f=$('#mxF').value;
   return S.leases.filter(L=>L.status!=='void'&&L.start<=mEnd&&(!L.end||L.end>=mStart)).filter(L=>{const s=spaceOf(L.spaceId),t=tenOf(L.tenantId);
     if(q&&![L.no,s?.code,t?.name].join(' ').toLowerCase().includes(q))return false;if(f==='active'&&L.status!=='active')return false;
@@ -1450,7 +1467,7 @@ function mxLeases(months){const mEnd=monthEnd(months[months.length-1]),mStart=mo
 function renderMx(){const n=+$('#mxN').value||6,from=$('#mxFrom').value,months=[...Array(n)].map((_,i)=>ymAdd(from,i)),ls=mxLeases(months),col=months.map(()=>({a:0,p:0,miss:0}));
   const cell=(L,m,i,miss)=>{const x=mxState(L,m,miss);if(x.k==='na')return'<td class="mxc na"></td>';if(x.k==='cont')return`<td class="mxc cont" title="包含在 ${x.p.key} 起的一期">↳</td>`;
     if(x.k==='miss'){col[i].miss++;return`<td class="mxc miss"><button data-act="lGen" data-id="${L.id}" title="按合約補開這一期">未開單</button></td>`}
-    if(x.k==='wv'||x.k==='fut')return`<td class="mxc ${x.k}">${MXL[x.k]}</td>`;col[i].a+=x.amt;col[i].p+=x.pd;if(x.gap)col[i].miss++;
+    if(x.k==='wv'||x.k==='fut'||x.k==='free')return`<td class="mxc ${x.k==='free'?'wv':x.k}">${MXL[x.k]}</td>`;col[i].a+=x.amt;col[i].p+=x.pd;if(x.gap)col[i].miss++;
     return`<td class="mxc ${x.k}${x.gap?' gap':''}"><button data-act="mxCell" data-id="${x.b.id}"><b>${x.k==='overdue'?`逾期 ${x.od} 日`:MXL[x.k]}</b><span>${x.k==='paid'?money(x.amt):'欠 '+money(x.d)}</span></button>${x.gap?`<button class="gapb" data-act="lGen" data-id="${L.id}" title="這一期有部分日子未開單；按合約補開">部分未開單</button>`:''}</td>`};
   const body=ls.map(L=>{const s=spaceOf(L.spaceId),t=tenOf(L.tenantId),due=sumDue(S.bills.filter(b=>b.leaseId===L.id));
     return`<tr><th class="mxh"><a class="lk" data-act="leaseView" data-id="${L.id}"><b>${esc(s?s.code:'—')}</b> ${esc(t?t.name:bTen({tenantId:L.tenantId}))}</a><span class="muted">${esc(L.no)} · ${CYC[L.cycle]||'每月'} ${money(monthlyNow(L))}${L.status!=='active'?' · 已完結':''}</span></th>${(miss=>months.map((m,i)=>cell(L,m,i,miss)).join(''))(L.status==='active'?missingPeriods(L):[])}
@@ -1582,7 +1599,7 @@ const acts0={
   bulkPrint:()=>{const l=[...bsel].map(id=>S.bills.find(b=>b.id===id)).filter(b=>b&&!b.void);if(l.length)printBills(l)},
   bp:el=>{BP=el.dataset.p;renderBills()},ciGo:()=>checkInDlg(''),sOut:el=>checkOutDlg(el.dataset.id),sEdit:el=>sessDlg(el.dataset.id),sVoid:el=>sessVoidDlg(el.dataset.id),
   csvSess:()=>dl('進出紀錄-'+today()+'.csv',csv([['紀錄','車牌','車位','租戶','進場','離場','收費方式','單價','應收','實收','原因','狀態','帳單','備註'],...S.sessions.map(x=>[x.no,x.plate,spaceOf(x.spaceId)?.code,tenOf(x.tenantId)?.name,dtTxt(x.in),x.out?dtTxt(x.out):'',x.plan==='free'?'月租戶':PLANS[x.plan],x.rate,x.fee,x.amount,x.reason,sessStat(x)[0],S.bills.find(b=>b.id===x.billId)?.no||'',x.notes])]),'text/csv'),lMove:el=>moveDlg(el.dataset.id),lVoid:el=>voidLeaseDlg(el.dataset.id),lSettle:el=>settleDlg(el.dataset.id),lUnend:el=>unendLease(el.dataset.id),newLease:()=>pickSpaceDlg(),refund:el=>refundDlg(el.dataset.id),
-  leaseTodo:()=>{show('leases');$('#flS').value='todo';renderLeases()},leaseView:el=>leaseView(el.dataset.id),lEdit:el=>leaseEditDlg(el.dataset.id),lCharge:el=>chargeDlg(el.dataset.id),lRenew:el=>renewDlg(el.dataset.id),lDep:el=>depDlg(el.dataset.id),lEnd:el=>endLeaseDlg(el.dataset.id),
+  leaseTodo:()=>{show('leases');$('#flS').value='todo';renderLeases()},leaseView:el=>leaseView(el.dataset.id),lEdit:el=>leaseEditDlg(el.dataset.id),lCharge:el=>chargeDlg(el.dataset.id),lFree:el=>freeDlg(el.dataset.id,el.dataset.f),lFreeDel:el=>freeDelDlg(el.dataset.id,el.dataset.f),lRenew:el=>renewDlg(el.dataset.id),lDep:el=>depDlg(el.dataset.id),lEnd:el=>endLeaseDlg(el.dataset.id),
   lGen:el=>{const L=leaseOf(el.dataset.id);let r;commit(()=>{r=issueBills([L])},null,{label:'補開帳單 '+L.no,fin:true});toast(r.n?`已補開 ${r.n} 張帳單${crTxt(r.used)}`:'沒有缺漏的帳單',{undo:!!r.n});if(dlg.open)setTimeout(()=>leaseView(L.id),0)},
   recv:el=>recvDlg(el.dataset.id||''),payRcpt:el=>payRcptDlg(el.dataset.id),depRcpt:el=>depRcptDlg(el.dataset.id,+el.dataset.i),payVoid:el=>payVoidDlg(el.dataset.id),mxCell:el=>billMenu(el.dataset.id),
   csvMx:()=>{const n=+$('#mxN').value||6,months=[...Array(n)].map((_,i)=>ymAdd($('#mxFrom').value,i)),ls=mxLeases(months);dl('收款表-'+today()+'.csv',csv([['合約','車位','租戶',...months,'累計欠款'],...ls.map(L=>[L.no,spaceOf(L.spaceId)?.code,tenOf(L.tenantId)?.name,...months.map(m=>{const x=mxState(L,m);return(x.k==='paid'?'已付 '+x.amt:['unpaid','partial','overdue'].includes(x.k)?MXL[x.k]+' 欠 '+x.d:MXL[x.k])+(x.gap?'（部分未開單）':'')}),sumDue(S.bills.filter(b=>b.leaseId===L.id))])]),'text/csv')},
