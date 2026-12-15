@@ -1492,10 +1492,12 @@ function renderSettings(){const d=S.settings,lb=d.lastBackup;
   <div class="card"><h3>地圖底圖</h3><p class="muted" style="margin-top:0">預設用 OSM 官方底圖（需經 serve.ps1 網址開啟）。CARTO 底圖需要免費 API key，可在 <a href="https://dashboard.basemaps.carto.com">dashboard.basemaps.carto.com</a> 申請。</p><label class="f">CARTO API key（選填）<input id="ckIn" value="${esc(CK)}" placeholder="貼上後按 Enter" autocomplete="off"></label></div></div>`}
 $('#sets').addEventListener('change',e=>{if(e.target.id==='ckIn'){CK=e.target.value.trim();try{localStorage.setItem(KEY+'-ck',CK)}catch(x){}carto.setUrl(cu('rastertiles/voyager'));cartoL.setUrl(cu('light_all'));return toast(CK?'已儲存 CARTO API key':'已移除 CARTO API key')}
   const f=e.target.dataset.f;if(!f)return;let v=e.target.value;if(['dueDay','w','h','monthly','daily','hourly','grace','unit','cap','issueAhead'].includes(f))v=+v||0;if(f==='autoBill')v=v==='1';
-  setTimeout(()=>commit(()=>{const old=S.settings[f];S.settings[f]=v;if(f==='autoBill'&&v||f==='issueAhead')genBills();if(f==='region'){if(S.settings.currency===REG[old]?.cur)S.settings.currency=REG[v].cur;document.documentElement.lang=v==='TW'?'zh-Hant-TW':'zh-Hant-HK'}},'設定已儲存',{label:'修改設定'}),0)});
+  setTimeout(()=>commit(()=>{const old=S.settings[f];S.settings[f]=v;if(f==='autoBill'&&v||f==='issueAhead')genBills();if(f==='region'){if(S.settings.currency===REG[old]?.cur)S.settings.currency=REG[v].cur}},'設定已儲存',{label:'修改設定'}),0)});
 
 function renderView(){({dash:renderDash,spaces:renderSpaces,tenants:renderTenants,leases:renderLeases,sess:renderSess,bills:renderBills,settings:renderSettings})[view]?.();locNode($('#v-'+view))}
-function renderAll(){$('#parkName').textContent=S.settings.name;renderMap();renderPanel();renderView();updUndo();updBackup();banner();updEmpty();locNode(document.body)}
+// <html lang> follows the region; renderAll runs after every change, so new car parks, imports, undo and the settings switch all update it
+const setLang=()=>{document.documentElement.lang=S.settings.region==='TW'?'zh-Hant-TW':'zh-Hant-HK'};
+function renderAll(){setLang();$('#parkName').textContent=S.settings.name;renderMap();renderPanel();renderView();updUndo();updBackup();banner();updEmpty();locNode(document.body)}
 function show(v,init){if(dlg.open&&dlg.classList.contains('dside'))dlg.close();if(!document.getElementById('v-'+v))v='map';view=v;$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
   if(location.hash!=='#'+v)history[init?'replaceState':'pushState'](null,'','#'+v);if(v==='map')setTimeout(()=>map.invalidateSize(),30);renderView()}
 function gotoSpace(id,tab='info'){const s=spaceOf(id);if(!s)return;show('map');ptab=tab;(hidden.delete(s.status),hidden.delete('occ'));select(id);setTimeout(()=>map.setView([s.lat,s.lng],Math.max(map.getZoom(),19.5)),60)}
@@ -1660,7 +1662,6 @@ setInterval(()=>{if(view==='map'&&sel&&ptab==='rent'&&spaceOf(sel)?.since&&!side
 
 load();
 emode=!S.spaces.length;document.body.classList.toggle('emode',emode);$$('[data-act=viewMode],[data-act=editMode]').forEach(b=>b.classList.toggle('on',(b.dataset.act==='editMode')===emode));
-document.documentElement.lang=S.settings.region==='TW'?'zh-Hant-TW':'zh-Hant-HK';
 map.setView(S.settings.center,S.settings.zoom);
 autoBill(true);renderAll();if(S.spaces.length)fitAll();setInterval(()=>{if(!dlg.open)autoBill()},30*60*1000);
 show(location.hash.slice(1)||'map',true);
