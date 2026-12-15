@@ -1521,7 +1521,7 @@ const acts0={
     fd=>{const name=fd.name.trim();if(!name)return dlgErr('請填寫停車場名稱');const wasDemo=S.settings.demo;
       const addr=fd.addr.trim();
       commit(()=>{if(wasDemo)S=EMPTY();Object.assign(S.settings,{name,region:fd.region,currency:REG[fd.region].cur,demo:false});if(!addr){S.settings.center=REG[fd.region].center.slice();S.settings.zoom=17}msel.clear();sel=null},'已建立「'+name+'」');firstRun=false;if(!S.spaces.length)setEdit(true,true);
-      if(addr)geocode(fd.addr).then(j=>{if(j&&j.length){map.setView([+j[0].lat,+j[0].lon],19);S.settings.center=[+j[0].lat,+j[0].lon];S.settings.zoom=19;persist();toast('已定位到：'+String(j[0].display_name).slice(0,60))}else{$('#addr').value=fd.addr;$('#addr').focus();toast('找不到這個地址，請在地圖上方的地址欄修改後按 Enter',{sticky:true})}}).catch(()=>{$('#addr').value=fd.addr;$('#addr').focus();toast('地址搜尋失敗，請檢查網絡；也可以在地址欄貼上座標',{sticky:true})});
+      if(addr)geocode(fd.addr).then(j=>{if(j&&j.length){const where=String(j[0].display_name).slice(0,60);commit(()=>{S.settings.center=[+j[0].lat,+j[0].lon];S.settings.zoom=19},'已定位到：'+where,{label:'定位到 '+where});map.setView(S.settings.center,19)}else{$('#addr').value=fd.addr;$('#addr').focus();toast('找不到這個地址，請在地圖上方的地址欄修改後按 Enter',{sticky:true})}}).catch(()=>{$('#addr').value=fd.addr;$('#addr').focus();toast('地址搜尋失敗，請檢查網絡；也可以在地址欄貼上座標',{sticky:true})});
       else map.setView(S.settings.center,S.settings.zoom)},'建立'),
   demoGo:()=>{dlg.close();commit(()=>{demo();msel.clear();sel=null},'已載入示範資料');setEdit(false,true);fitAll()},
   importJson:()=>$('#importFile').click(),plan:()=>startPlan(),close:()=>select(null),copy:copySel,cut:cutSel,
