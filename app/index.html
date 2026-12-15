@@ -1420,10 +1420,11 @@ function renderTenants(){const q=($('#ft').value||'').toLowerCase(),showA=$('#ft
 let BP='mx';
 function renderBills(){$$('#bseg [data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===BP));$$('.bp').forEach(x=>x.hidden=x.id!=='bp-'+BP);
   if(!$('#mxFrom').value)$('#mxFrom').value=ymAdd(curYM(),-((+$('#mxN').value||6)-2));if(BP==='mx')renderMx();else if(BP==='pays')renderPays();else renderBillList()}
-function mxState(L,m){const all=S.bills.filter(b=>b.leaseId===L.id),bs=all.filter(b=>b.period===m&&!b.void),m1=m+'-01',m2=monthEnd(m);
+// miss: missingPeriods(L) when the caller has it already (renderMx works it out once per lease)
+function mxState(L,m,miss){const all=S.bills.filter(b=>b.leaseId===L.id),bs=all.filter(b=>b.period===m&&!b.void),m1=m+'-01',m2=monthEnd(m);
   if(bs.length){const amt=r2(bs.reduce((a,b)=>a+ +b.amount,0)),pd=r2(bs.reduce((a,b)=>a+(+b.paid||0),0)),d=r2(amt-pd),st=bs.map(bStat);
     // gap: some days of the period that starts this month are still unbilled, as leaseView warns
-    const gap=L.status==='active'&&missingPeriods(L).some(q=>q.key===m);
+    const gap=L.status==='active'&&(miss||missingPeriods(L)).some(q=>q.key===m);
     return{k:d<=.005?'paid':st.includes('overdue')?'overdue':pd>0?'partial':'unpaid',amt,pd,d,b:bs[0],od:Math.max(0,...bs.map(odDays)),gap}}
   if(L.start>m2||(L.end&&L.end<m1))return{k:'na'};
   const cv=all.find(b=>!b.void&&b.period<m&&bCov(b,L)[1]>=m1);if(cv)return{k:'cont',p:{key:cv.period}};
@@ -1437,12 +1438,12 @@ function mxLeases(months){const mEnd=monthEnd(months[months.length-1]),mStart=mo
     if(f==='due'&&!sumDue(S.bills.filter(b=>b.leaseId===L.id))&&!months.some(m=>{const x=mxState(L,m);return x.k==='miss'||x.gap}))return false;return true})
     .sort((a,b)=>(spaceOf(a.spaceId)?.code||'').localeCompare(spaceOf(b.spaceId)?.code||'',undefined,{numeric:true})||a.start.localeCompare(b.start))}
 function renderMx(){const n=+$('#mxN').value||6,from=$('#mxFrom').value,months=[...Array(n)].map((_,i)=>ymAdd(from,i)),ls=mxLeases(months),col=months.map(()=>({a:0,p:0,miss:0}));
-  const cell=(L,m,i)=>{const x=mxState(L,m);if(x.k==='na')return'<td class="mxc na"></td>';if(x.k==='cont')return`<td class="mxc cont" title="包含在 ${x.p.key} 起的一期">↳</td>`;
+  const cell=(L,m,i,miss)=>{const x=mxState(L,m,miss);if(x.k==='na')return'<td class="mxc na"></td>';if(x.k==='cont')return`<td class="mxc cont" title="包含在 ${x.p.key} 起的一期">↳</td>`;
     if(x.k==='miss'){col[i].miss++;return`<td class="mxc miss"><button data-act="lGen" data-id="${L.id}" title="按合約補開這一期">未開單</button></td>`}
     if(x.k==='wv'||x.k==='fut')return`<td class="mxc ${x.k}">${MXL[x.k]}</td>`;col[i].a+=x.amt;col[i].p+=x.pd;if(x.gap)col[i].miss++;
     return`<td class="mxc ${x.k}${x.gap?' gap':''}"><button data-act="mxCell" data-id="${x.b.id}"><b>${x.k==='overdue'?`逾期 ${x.od} 日`:MXL[x.k]}</b><span>${x.k==='paid'?money(x.amt):'欠 '+money(x.d)}</span></button>${x.gap?`<button class="gapb" data-act="lGen" data-id="${L.id}" title="這一期有部分日子未開單；按合約補開">部分未開單</button>`:''}</td>`};
   const body=ls.map(L=>{const s=spaceOf(L.spaceId),t=tenOf(L.tenantId),due=sumDue(S.bills.filter(b=>b.leaseId===L.id));
-    return`<tr><th class="mxh"><a class="lk" data-act="leaseView" data-id="${L.id}"><b>${esc(s?s.code:'—')}</b> ${esc(t?t.name:bTen({tenantId:L.tenantId}))}</a><span class="muted">${esc(L.no)} · ${CYC[L.cycle]||'每月'} ${money(monthlyNow(L))}${L.status!=='active'?' · 已完結':''}</span></th>${months.map((m,i)=>cell(L,m,i)).join('')}
+    return`<tr><th class="mxh"><a class="lk" data-act="leaseView" data-id="${L.id}"><b>${esc(s?s.code:'—')}</b> ${esc(t?t.name:bTen({tenantId:L.tenantId}))}</a><span class="muted">${esc(L.no)} · ${CYC[L.cycle]||'每月'} ${money(monthlyNow(L))}${L.status!=='active'?' · 已完結':''}</span></th>${(miss=>months.map((m,i)=>cell(L,m,i,miss)).join(''))(L.status==='active'?missingPeriods(L):[])}
     <td class="n mxt">${due?`<button class="lk" data-act="recv" data-id="${L.tenantId}" style="color:var(--red)">${money(due)}</button>`:'—'}</td></tr>`}).join('');
   $('#mx').innerHTML=ls.length?`<table class="mxtab"><colgroup><col class="c0">${months.map(()=>'<col>').join('')}<col class="cz"></colgroup><thead><tr><th>車位 · 租戶</th>${months.map(m=>`<th class="n${m===curYM()?' cur':''}">${+m.slice(5)}月<br><span class="muted">${m.slice(0,4)}</span></th>`).join('')}<th class="n">累計欠款</th></tr></thead><tbody>${body}</tbody>
     <tfoot><tr><th>應收／已收</th>${col.map(c=>!c.a&&!c.miss?'<td class="n muted">—</td>':`<td class="n"><b>${money(c.a)}</b><br><span class="muted">${money(c.p)}${c.a?`（${Math.round(c.p/c.a*100)}%）`:''}</span>${c.miss?`<br><span class="od">${c.miss} 期未開單</span>`:''}</td>`).join('')}<td></td></tr></tfoot></table>`
@@ -1518,9 +1519,10 @@ const acts0={
   multi:el=>{multi=!multi;$$('[data-act=multi]').forEach(b=>b.classList.toggle('on',multi));toast(multi?'多選模式：點擊車位加入或移除選取':'已關閉多選模式')},
   startOwn:()=>openDlg('建立我的停車場',`${fi('停車場名稱 *','name',S.settings.demo?'':S.settings.name,'text','required')}${fs('地區','region',S.settings.region,Object.entries(REG).map(([k,v])=>[k,v.label]))}${fi('地址或座標（選填）','addr','','text',`placeholder="例如：${rg().addrEg}，或 ${rg().xy}"`)}<div class="muted">${S.settings.demo?'示範資料會被清除。':''}之後可以在「設定」修改。</div>`,
     fd=>{const name=fd.name.trim();if(!name)return dlgErr('請填寫停車場名稱');const wasDemo=S.settings.demo;
-      commit(()=>{if(wasDemo)S=EMPTY();Object.assign(S.settings,{name,region:fd.region,currency:REG[fd.region].cur,demo:false});msel.clear();sel=null},'已建立「'+name+'」');firstRun=false;if(!S.spaces.length)setEdit(true,true);
-      if(fd.addr.trim())geocode(fd.addr).then(j=>{if(j&&j.length){map.setView([+j[0].lat,+j[0].lon],19);S.settings.center=[+j[0].lat,+j[0].lon];S.settings.zoom=19;persist();toast('已定位到：'+String(j[0].display_name).slice(0,60))}else{$('#addr').value=fd.addr;$('#addr').focus();toast('找不到這個地址，請在地圖上方的地址欄修改後按 Enter',{sticky:true})}}).catch(()=>{$('#addr').value=fd.addr;$('#addr').focus();toast('地址搜尋失敗，請檢查網絡；也可以在地址欄貼上座標',{sticky:true})});
-      else{const c=REG[fd.region].center;map.setView(c,17);S.settings.center=c.slice();S.settings.zoom=17;persist()}},'建立'),
+      const addr=fd.addr.trim();
+      commit(()=>{if(wasDemo)S=EMPTY();Object.assign(S.settings,{name,region:fd.region,currency:REG[fd.region].cur,demo:false});if(!addr){S.settings.center=REG[fd.region].center.slice();S.settings.zoom=17}msel.clear();sel=null},'已建立「'+name+'」');firstRun=false;if(!S.spaces.length)setEdit(true,true);
+      if(addr)geocode(fd.addr).then(j=>{if(j&&j.length){map.setView([+j[0].lat,+j[0].lon],19);S.settings.center=[+j[0].lat,+j[0].lon];S.settings.zoom=19;persist();toast('已定位到：'+String(j[0].display_name).slice(0,60))}else{$('#addr').value=fd.addr;$('#addr').focus();toast('找不到這個地址，請在地圖上方的地址欄修改後按 Enter',{sticky:true})}}).catch(()=>{$('#addr').value=fd.addr;$('#addr').focus();toast('地址搜尋失敗，請檢查網絡；也可以在地址欄貼上座標',{sticky:true})});
+      else map.setView(S.settings.center,S.settings.zoom)},'建立'),
   demoGo:()=>{dlg.close();commit(()=>{demo();msel.clear();sel=null},'已載入示範資料');setEdit(false,true);fitAll()},
   importJson:()=>$('#importFile').click(),plan:()=>startPlan(),close:()=>select(null),copy:copySel,cut:cutSel,
   moveCenter:()=>{const l=ids().map(spaceOf);if(!l.length||!guardZoom())return;const c=centroid(l);moveTo(map.getCenter(),l.map(s=>({s,v:enu(c,[s.lat,s.lng])})))},
