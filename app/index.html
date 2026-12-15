@@ -753,6 +753,8 @@ const tenantOfPlate=pl=>{const k=plateKey(pl);return k?S.tenants.find(t=>!t.arch
 const sessOf=id=>id?S.sessions.find(x=>x.id===id):null;
 const openSess=()=>S.sessions.filter(x=>!x.out&&!x.void);
 function mirror(s,x){Object.assign(s,x?{sess:x.id,plate:x.plate,since:x.in,tplan:x.plan,trate:x.rate}:{sess:'',plate:'',since:'',tplan:'',trate:''})}
+// rule: a 臨停位 cannot be rented, so a space with a current or booked lease cannot become one
+const useBlocked=(s,v)=>v==='visitor'&&!!(curLease(s.id)||nextLease(s.id));
 // a visitor may park here without being asked
 const visitOK=s=>s.status!=='maint'&&s.status!=='reserved'&&!s.since&&(s.use==='visitor'||(s.use!=='monthly'&&!curLease(s.id)));
 // a tenant's own car on the space they rent parks free
@@ -1057,7 +1059,7 @@ function pGroup(list){const p=spaceOf(sel),codes=list.map(s=>s.code).sort((a,b)=
     <div class="row" style="font-size:14px"><label class="row"><input type="radio" name="pv" value="group" data-ed="pivot" ${ED.pivot!=='each'?'checked':''} style="width:auto">整組繞中心旋轉</label><label class="row"><input type="radio" name="pv" value="each" data-ed="pivot" ${ED.pivot==='each'?'checked':''} style="width:auto">各自原地旋轉</label></div></div>
   <div class="box"><h4>排列</h4><div class="row"><button data-act="gTight">緊貼排成一排</button><button data-act="gSpread">首尾不動平均分佈</button><button data-act="center">置中顯示</button></div><div class="muted">以主選車位的方向排列；間距用地圖上方「間距」設定。要對齊路邊，可用「沿線對齊」(L)。</div></div>
   <div class="box"><h4>尺寸及屬性</h4><div class="g2"><label class="f">闊度（米）<input type="number" id="gW" step="0.05" placeholder="不變"></label><label class="f">長度（米）<input type="number" id="gH" step="0.05" placeholder="不變"></label><label class="f">區域<input id="gZ" placeholder="不變"></label>
-    <label class="f">類型<select id="gT"><option value="">不變</option>${typeOpts().map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join('')}</select></label><label class="f">狀態<select id="gS"><option value="">不變</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label></div><button data-act="gApply">套用到全部</button></div>
+    <label class="f">類型<select id="gT"><option value="">不變</option>${typeOpts().map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join('')}</select></label><label class="f">狀態<select id="gS"><option value="">不變</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><label class="f">租用方式<select id="gU"><option value="">不變</option>${Object.entries(USE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div><button data-act="gApply">套用到全部</button></div>
   <div class="box"><h4>重新編號</h4><div class="g2"><label class="f">前綴<input id="gPre" value="${esc(p.zone)}"></label><label class="f">起始號碼<input type="number" id="gNo" value="1" min="0"></label></div><button data-act="gRenum">按位置次序重新編號（前排先，左至右）</button></div>
   <div class="box"><h4>搬到別處（保留租戶、帳單、紀錄）</h4><div class="row"><button data-act="moveCenter">搬到地圖中心</button><button data-act="cut">剪下（Ctrl+X）</button></div><div class="muted">先用地址搜尋或拖曳地圖到新位置，再按「搬到地圖中心」；或剪下後把滑鼠移到目標按 Ctrl+V。整組的相對位置和角度不變。</div></div>
   <div class="row"><button data-act="flip">全部掉頭（F）</button><button data-act="dupSel">複製一份</button><button data-act="copy">複製</button><button class="danger" data-act="delSpace" style="margin-left:auto">刪除 ${list.length} 個</button></div></div>`}
@@ -1352,7 +1354,7 @@ side.addEventListener('change',e=>{const el=e.target;
   if(f==='angle'){if(pend){pushUndo(pend,'旋轉車位');pend=null}persist();renderMap();return}
   let v=el.value;if(['w','h'].includes(f))v=Math.min(f==='w'?15:20,Math.max(.3,parseFloat(v)||1));if(['rate','deposit'].includes(f))v=v===''?'':+v;if(f==='code')v=v.trim();
   if(f==='status'){if(s.tenantId&&v==='vacant'){toast('這個車位已出租。請在「租用／進出」按「退租」');return renderPanel()}if(!s.tenantId&&v==='rented'){toast('請按「出租給…」選擇租戶並確認合約');return renderPanel()}}
-  if(f==='use'&&v==='visitor'&&(curLease(s.id)||nextLease(s.id))){toast('這個車位有合約，不能改為臨停位');return renderPanel()}
+  if(f==='use'&&useBlocked(s,v)){toast('這個車位有合約，不能改為臨停位');return renderPanel()}
   if(f==='code'&&S.spaces.some(x=>x.id!==s.id&&x.code===v))toast('注意：編號 '+v+' 已被其他車位使用');
   const lease=['rate','plan','start','end','deposit'].includes(f);
   // commit after the browser has moved focus, so Tab lands on the next field
@@ -1513,7 +1515,12 @@ const acts0={
   dupSel:()=>{const o=ordered(true),p=spaceOf(sel);if(!p||!guardZoom())return;const l=o.map(q=>q.s),c=centroid(l);let f;if(l.length===1)f=fromLocal(p.w+ +ED.gap,0,p.angle);else{const ys=o.map(q=>q.y);f=fromLocal(0,-(Math.max(...ys)-Math.min(...ys)+p.h),p.angle)}const[la,ln]=off(c[0],c[1],f.E,f.N);pasteAt({lat:la,lng:ln},l.map(s=>({s:{...s},v:enu(c,[s.lat,s.lng])})))},
   selNone:()=>select(null),
   gSetAng:()=>{const v=parseFloat($('#gAng').value);if(isNaN(v))return;commit(()=>ids().forEach(id=>spaceOf(id).angle=normA(v)),'已統一角度')},
-  gApply:()=>{const w=parseFloat($('#gW').value),hh=parseFloat($('#gH').value),z=$('#gZ').value.trim(),t=$('#gT').value,st=$('#gS').value;let skip=0;commit(()=>ids().forEach(id=>{const s=spaceOf(id);if(w>0)s.w=Math.min(15,w);if(hh>0)s.h=Math.min(20,hh);if(z)s.zone=z;if(t)s.type=t;if(st&&st!==s.status){if((s.tenantId&&st==='vacant')||(!s.tenantId&&st==='rented')){skip++;return}log(s.id,`用途：${ST[s.status][0]} → ${ST[st][0]}`);s.status=st}}),'已套用'+(skip?`（${skip} 個車位的用途要經出租／退租更改，已略過）`:''))},
+  gApply:()=>{const w=parseFloat($('#gW').value),hh=parseFloat($('#gH').value),z=$('#gZ').value.trim(),t=$('#gT').value,st=$('#gS').value,u=$('#gU').value;let skip=0;const noUse=[];
+    commit(()=>ids().forEach(id=>{const s=spaceOf(id);if(w>0)s.w=Math.min(15,w);if(hh>0)s.h=Math.min(20,hh);if(z)s.zone=z;if(t)s.type=t;
+      if(u&&u!==s.use){if(useBlocked(s,u))noUse.push(s.code);else{log(s.id,`租用方式：${USE[s.use]||'—'} → ${USE[u]}`);s.use=u}}
+      if(st&&st!==s.status){if((s.tenantId&&st==='vacant')||(!s.tenantId&&st==='rented')){skip++;return}log(s.id,`用途：${ST[s.status][0]} → ${ST[st][0]}`);s.status=st}}),null,{label:'批次修改車位'});
+    // the message is built after commit, because the skip counts are only known once fn has run
+    toast('已套用'+(skip?`（${skip} 個車位的用途要經出租／退租更改，已略過）`:'')+(noUse.length?`（${noUse.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join('、')} 有合約，不能改為臨停位，已略過）`:''),{undo:true})},
   gTight:()=>{const o=ordered(true),p=spaceOf(sel),f0=o[0];commit(()=>{let x=f0.x;o.forEach((q,i)=>{if(i)x+=(o[i-1].s.w+q.s.w)/2+ +ED.gap;const f=fromLocal(x,f0.y,p.angle),[la,ln]=off(p.lat,p.lng,f.E,f.N);q.s.lat=la;q.s.lng=ln;q.s.angle=p.angle})},'已緊貼排列')},
   gSpread:()=>{const o=ordered(true);if(o.length<3)return toast('至少選取 3 個車位');const a=o[0].s,b=o[o.length-1].s,p=spaceOf(sel);commit(()=>o.forEach((q,i)=>{const t=i/(o.length-1);q.s.lat=a.lat+(b.lat-a.lat)*t;q.s.lng=a.lng+(b.lng-a.lng)*t;q.s.angle=p.angle}),'已平均分佈')},
   gRenum:()=>{const pre=$('#gPre').value.trim()||'A',st=parseInt($('#gNo').value)||1,o=ordered(false),set=new Set(o.map(q=>q.s.id));const codes=o.map((q,i)=>pre+'-'+p2(st+i));const clash=codes.filter(c=>S.spaces.some(s=>!set.has(s.id)&&s.code===c));commit(()=>o.forEach((q,i)=>{q.s.code=codes[i];q.s.zone=pre}),clash.length?'已重新編號。注意以下編號與其他車位重複：'+clash.slice(0,5).join('、'):'已重新編號 '+codes.length+' 個車位')},
