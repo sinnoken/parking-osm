@@ -548,8 +548,8 @@ function payBills(o){// o:{tenantId,amount,date,method,ref,notes,alloc:[{billId,
   if(p.amount>0||p.alloc.length)S.pays.push(p);(o.useCredit||[]).forEach(u=>{const q=S.pays.find(x=>x.id===u.payId);if(q)q.alloc.push({billId:u.billId,amount:r2(+u.amount)})});
   S.settings.lastMethod=o.method||S.settings.lastMethod;recalc();p.alloc.forEach(a=>{const b=S.bills.find(x=>x.id===a.billId);if(b&&b.spaceId)log(b.spaceId,`收款 ${p.no}：${b.no} ${money(a.amount)}（${p.method}）`)});return p}
 
-// spend a tenant's unallocated money on the given bills, earliest due first
-function applyCredit(tid,list,only){let n=0;if(!tid)return 0;const crs=S.pays.filter(p=>!p.void&&!p.refund&&p.tenantId===tid&&(!only||only.has(p.id))).sort((a,b)=>a.date.localeCompare(b.date)).map(p=>({p,free:r2(+p.amount-p.alloc.reduce((x,y)=>x+ +y.amount,0))})).filter(x=>x.free>.005);
+// spend a tenant's unallocated money on the given bills, earliest due first; only (Map payId→amount) limits it to those payments, up to that amount each
+function applyCredit(tid,list,only){let n=0;if(!tid)return 0;const crs=S.pays.filter(p=>!p.void&&!p.refund&&p.tenantId===tid&&(!only||only.has(p.id))).sort((a,b)=>a.date.localeCompare(b.date)).map(p=>({p,free:r2(Math.min(+p.amount-p.alloc.reduce((x,y)=>x+ +y.amount,0),only?only.get(p.id):Infinity))})).filter(x=>x.free>.005);
   if(!crs.length)return 0;list.filter(b=>!b.void&&dueOf(b)>0).sort((a,b)=>(a.due||'').localeCompare(b.due||'')).forEach(b=>{let need=dueOf(b);for(const c of crs){if(need<=.005)break;if(c.free<=.005)continue;const u=r2(Math.min(need,c.free));c.p.alloc.push({billId:b.id,amount:u});c.free=r2(c.free-u);need=r2(need-u);b.paid=r2((+b.paid||0)+u);n=r2(n+u)}});recalc();return n}
 // pay unused credit back to a tenant: a refund record, taken from their latest payments
 function refund(tid,amt,date,method,notes,only){amt=r2(amt);const r={id:uid(),no:'RF-'+(++S.rseq),date,method,ref:'',notes:notes||'',tenantId:tid,tenantName:tenOf(tid)?.name||(only&&S.pays.find(p=>only.has(p.id))?.tenantName)||'',amount:-amt,alloc:[],void:'',refund:true};let left=amt;
@@ -613,8 +613,9 @@ function renewDlg(id){const L=leaseOf(id),base=L.end||today();
   openDlg('續約 '+L.no,`<div class="g2">${fi('新的完約日','end',yearEnd(addDays(base,1)),'date','required')}${fi('續約後月租（留空即不變）','amount','','number','min="0" step="0.01"')}</div><div class="muted">月租如有改動，由原完約日翌日（${addDays(base,1)}）起生效。</div>`,
   fd=>{if(fd.end<=base)return dlgErr('新的完約日要遲於 '+base);commit(()=>{const from=addDays(base,1);L.end=fd.end;if(fd.amount!==''){const r=L.charges.find(c=>c.item==='月租'&&!c.to);if(r)r.to=base;L.charges.push({id:uid(),item:'月租',amount:r2(+fd.amount),from,to:''})}syncSpaces();if(spaceOf(L.spaceId))log(L.spaceId,`合約 ${L.no} 續約至 ${fd.end}`)},'已續約至 '+fd.end,{fin:true});setTimeout(()=>leaseView(id),0)},'確認續約')}
 // void lease bills (keeping the record), take their money off, reissue for the days that are now uncovered, and put that same money on the new bills
-function reissue(L,bills,why){if(!bills.length)return{n:0,moved:0};const only=new Set();let moved=0;const old=new Set(S.bills.map(b=>b.id));
-  bills.forEach(b=>{S.pays.forEach(p=>{if(p.alloc.some(x=>x.billId===b.id)){only.add(p.id);moved=r2(moved+p.alloc.filter(x=>x.billId===b.id).reduce((s,x)=>s+ +x.amount,0));p.alloc=p.alloc.filter(x=>x.billId!==b.id)}});b.void=today()+' '+why;b.noReissue=false});
+function reissue(L,bills,why){if(!bills.length)return{n:0,moved:0};const only=new Map();let moved=0;const old=new Set(S.bills.map(b=>b.id));
+  // remember how much was taken off each payment: only that much goes back on the new bills, the rest of the tenant's credit stays put
+  bills.forEach(b=>{S.pays.forEach(p=>{if(p.alloc.some(x=>x.billId===b.id)){const amt=p.alloc.filter(x=>x.billId===b.id).reduce((s,x)=>s+ +x.amount,0);only.set(p.id,r2((only.get(p.id)||0)+amt));moved=r2(moved+amt);p.alloc=p.alloc.filter(x=>x.billId!==b.id)}});b.void=today()+' '+why;b.noReissue=false});
   recalc();genBills([L]);const fresh=S.bills.filter(b=>!old.has(b.id));
   bills.forEach(b=>{const[a,z]=bCov(b,L);b.replacedBy=fresh.filter(n=>{const[x,y]=bCov(n,L);return x<=z&&y>=a}).map(n=>n.no)});
   fresh.forEach(n=>{const[x,y]=bCov(n,L);const src=bills.filter(b=>{const[a,z]=bCov(b,L);return x<=z&&y>=a}).map(b=>b.no);if(src.length)n.replaces=src});
