@@ -333,8 +333,12 @@ const REG={HK:{label:'香港',cur:'HK$',methods:['現金','八達通','轉數快
 const rg=()=>REG[(S&&S.settings.region)||'TW']||REG.TW;
 const tyL=t=>rg().types[t]||t;
 const methods=()=>rg().methods;
-const TWW=[['闊度','寬度'],['完約日','到期日'],['完約','到期'],['泊車','停車'],['電郵','電子郵件'],['按金','押金'],['轉賬','轉帳'],['電單車','機車'],['傷殘人士','身心障礙'],['身份證','身分證']];
-function locNode(root){if(!S||S.settings.region!=='TW'||!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){let t=n.nodeValue,o=t;for(const[a,b]of TWW)if(t.includes(a))t=t.split(a).join(b);if(t!==o)n.nodeValue=t}
+const TWW=[['闊度','寬度'],['完約日','到期日'],['完約','到期'],['泊車','停車'],['電郵','電子郵件'],['按金','押金'],['轉賬','轉帳'],['電單車','機車'],['傷殘人士','身心障礙'],['身份證','身分證'],
+  // 米 only as a unit (after a space, in a label's brackets, 平方米), so names and addresses with 米 stay as typed
+  ['平方米','平方公尺'],['（米）','（公尺）'],[' 米',' 公尺']];
+// whole text nodes that are only a unit, e.g. the 米 after a select
+const TWX={'米':'公尺'};
+function locNode(root){if(!S||S.settings.region!=='TW'||!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){let t=n.nodeValue,o=t;if(TWX[t.trim()])t=t.replace(t.trim(),TWX[t.trim()]);for(const[a,b]of TWW)if(t.includes(a))t=t.split(a).join(b);if(t!==o)n.nodeValue=t}
   root.querySelectorAll&&root.querySelectorAll('[placeholder]').forEach(e=>{let t=e.placeholder;for(const[a,b]of TWW)t=t.split(a).join(b);e.placeholder=t})}
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const p2=n=>String(n).padStart(2,'0');
@@ -1013,7 +1017,7 @@ function drawGhost(ll){if(!gLayer)gLayer=L.layerGroup().addTo(map);gLayer.clearL
 mapEl.addEventListener('mouseleave',()=>{if(gLayer)gLayer.clearLayers()});
 const HINTS={add:'移動滑鼠預覽位置，點擊放下車位 · Esc 結束',batch:'移動滑鼠預覽整排位置，點擊放下 · Esc 取消',select:'',
   align:'沿路邊或地面標線點擊兩點：已選車位會對齊這條線；沒有選取車位則沿線自動新增'};
-let hintT;function showHint(t){const h=$('#hint');h.textContent=t;h.style.display='block'}
+let hintT;function showHint(t){const h=$('#hint');h.textContent=t;h.style.display='block';locNode(h)}
 const TOUCH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const tipOff=()=>{try{return localStorage.getItem(KEY+'-tip')==='off'}catch(e){return false}};
 function refreshHint(){const h=$('#hint');let m=HINTS[mode]||'';
