@@ -785,6 +785,8 @@ function rcptHTML(b){const s=spaceOf(b.spaceId),st=S.settings,full=!!b.paidOn,d=
   ${pays.map(p=>`<tr><td>已收（${esc(p.date)} ${esc(p.method)}，收據 ${esc(p.no)}）</td><td style="text-align:right">−${money(p.alloc.filter(a=>a.billId===b.id).reduce((x,y)=>x+ +y.amount,0))}</td></tr>`).join('')}</table>
   <div class="tot">${full?'已繳清':'尚欠 '+money(d)}</div>${!full&&st.payInfo?`<div style="margin-top:10px;font-size:14px"><b>付款方法：</b>${esc(st.payInfo)}</div>`:''}
   <div style="color:#666;font-size:14px;margin-top:14px">列印時間 ${dtTxt(new Date())}</div></div>`}
+// Taiwan: a receipt is not a uniform invoice (統一發票), so printed receipts say so
+const rcptNote=()=>tm('rcptNote')?`<div style="color:#666;font-size:14px;margin-top:4px">${tm('rcptNote')}</div>`:'';
 function payRcptHTML(p){const row=(k,v)=>v?`<tr><td>${k}</td><td style="text-align:right">${esc(v)}</td></tr>`:'',used=r2(p.alloc.reduce((a,x)=>a+ +x.amount,0));
   if(p.refund)return `<div class="rc">${coHead()}<div style="margin-top:10px;font-size:18px;font-weight:700">退款單 <span style="font-weight:500;color:#555;font-size:15px">${esc(p.no)}</span>${p.void?' <span style="color:#c81e17">（已沖正）</span>':''}</div><table style="margin-top:10px;width:100%">${row('日期',p.date)}${row('領款人',tenOf(p.tenantId)?.name||p.tenantName)}${row('退款方式',p.method)}${row('備註',p.notes)}</table><table style="margin-top:8px;width:100%"><tr><td>退還${tm('credit')}</td><td style="text-align:right">${money(-p.amount)}</td></tr></table><div class="tot">${money(-p.amount)}</div><div style="margin-top:28px;display:flex;justify-content:flex-end"><div style="border-top:1px solid #999;width:200px;text-align:center;padding-top:4px;color:#555;font-size:14px">${tm('signP')}</div></div></div>`;
   const rfd=r2(p.alloc.filter(a=>a.refund).reduce((x,a)=>x+ +a.amount,0));
@@ -792,7 +794,7 @@ function payRcptHTML(p){const row=(k,v)=>v?`<tr><td>${k}</td><td style="text-ali
   <table style="margin-top:10px;width:100%">${row('收款日期',p.date)}${row('租戶／付款人',tenOf(p.tenantId)?.name||p.tenantName||tm('casual'))}${row('付款方式',p.method)}${row('參考編號',p.ref)}</table>
   <table style="margin-top:8px;width:100%">${p.alloc.filter(a=>!a.refund).map(a=>{const b=S.bills.find(x=>x.id===a.billId);return `<tr><td>${esc(b?b.no+' '+(b.desc||b.period)+(spaceOf(b.spaceId)?' · '+spaceOf(b.spaceId).code:''):'（已刪除帳單）')}</td><td style="text-align:right">${money(a.amount)}</td></tr>`}).join('')}${rfd?`<tr><td>${tm('credit')}已退還</td><td style="text-align:right">${money(rfd)}</td></tr>`:''}${+p.amount-used>.005?`<tr><td>${tm('credit')}</td><td style="text-align:right">${money(r2(+p.amount-used))}</td></tr>`:''}</table>
   <div class="tot">${money(p.amount)}</div><div style="margin-top:28px;display:flex;justify-content:flex-end"><div style="border-top:1px solid #999;width:200px;text-align:center;padding-top:4px;color:#555;font-size:14px">${tm('signR')}</div></div>
-  <div style="color:#666;font-size:14px;margin-top:14px">列印時間 ${dtTxt(new Date())}</div></div>`}
+  <div style="color:#666;font-size:14px;margin-top:14px">列印時間 ${dtTxt(new Date())}</div>${rcptNote()}</div>`}
 // a deposit record has no number of its own: the receipt names the lease and the record's date
 const DEPR={'收取':['收據','收取','signR'],'退還':['退款單','退還','signP']};
 function depRcptHTML(L,d){const D=rg().dep,[title,verb,sign]=DEPR[d.type],t=tenOf(L.tenantId),row=(k,v)=>v?`<tr><td>${k}</td><td style="text-align:right">${esc(v)}</td></tr>`:'';
@@ -800,7 +802,7 @@ function depRcptHTML(L,d){const D=rg().dep,[title,verb,sign]=DEPR[d.type],t=tenO
   <table style="margin-top:10px;width:100%">${row('日期',d.date)}${row('租戶',t?t.name:bTen({tenantId:L.tenantId}))}${row('車位',spaceOf(L.spaceId)?.code||'')}${row('合約',L.no)}${row('備註',d.notes)}</table>
   <table style="margin-top:8px;width:100%"><tr><td>${verb}${D}</td><td style="text-align:right">${money(d.amount)}</td></tr></table>
   <div class="tot">${money(d.amount)}</div><div style="margin-top:28px;display:flex;justify-content:flex-end"><div style="border-top:1px solid #999;width:200px;text-align:center;padding-top:4px;color:#555;font-size:14px">${tm(sign)}</div></div>
-  <div style="color:#666;font-size:14px;margin-top:14px">列印時間 ${dtTxt(new Date())}</div></div>`}
+  <div style="color:#666;font-size:14px;margin-top:14px">列印時間 ${dtTxt(new Date())}</div>${d.type==='收取'?rcptNote():''}</div>`}
 function depRcptDlg(id,i){const L=leaseOf(id),d=L&&(L.dep||[])[i];if(!d||!DEPR[d.type])return;openDlg(rg().dep+DEPR[d.type][0]+' '+L.no,depRcptHTML(L,d),()=>printHTML([depRcptHTML(L,d)]),'列印')}
 function printHTML(list){const pa=$('#printArea');pa.innerHTML=list.join('<div class="pb-break"></div>');document.body.classList.add('printing');setTimeout(()=>{try{window.print()}catch(e){toast('此環境不支援列印')}document.body.classList.remove('printing')},60)}
 const printBills=list=>printHTML(list.map(rcptHTML));
