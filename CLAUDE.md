@@ -36,5 +36,5 @@ Windows 雙擊 `start.bat`（`serve.ps1`，localhost:8000 起）。OSM 官方圖
 
 ## Git
 
-- 預設分支 `main`。commit 訊息用繁體中文，第一行概括改動。
+- 預設分支 `main`。commit 訊息用 Conventional Commits（`feat:`、`fix:`、`docs:` 等），英文祈使句摘要，內文寫「為什麼」。
 - `.ps1`／`.bat` 必須保持 CRLF（由 `.gitattributes` 處理）。
