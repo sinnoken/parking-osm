@@ -510,7 +510,9 @@ const curLease=sid=>{const t=today();return S.leases.find(l=>l.spaceId===sid&&l.
 const nextLease=sid=>{const t=today();return S.leases.filter(l=>l.spaceId===sid&&l.status==='active'&&l.start>t).sort((a,b)=>a.start.localeCompare(b.start))[0]};
 const activeLease=curLease;
 const byCode=(a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true});
-const needSettle=L=>L.status==='ended'&&!L.settled&&(depBal(L)>.005||sumDue(S.bills.filter(b=>b.leaseId===L.id))>0);
+// a lease's bills for settling: its own bills plus late fees charged on them (lateFor keeps the original bill, which keeps its leaseId even when voided)
+const settleBills=L=>S.bills.filter(b=>b.leaseId===L.id||(b.lateFor&&S.bills.find(x=>x.id===b.lateFor)?.leaseId===L.id));
+const needSettle=L=>L.status==='ended'&&!L.settled&&(depBal(L)>.005||sumDue(settleBills(L))>0);
 const expiring=L=>L.status==='active'&&!!L.end&&!L.noticeOn&&L.start<=today()&&L.end<=addDays(today(),30)&&!nextLease(L.spaceId);
 function leaseStat(L){const t=today();if(L.status==='void')return['已撤銷','#7a8490'];if(L.status==='ended')return needSettle(L)?['待結算','#d99a00']:['已完結','#7a8490'];
   if(L.start>t)return['未開始','#0891b2'];if(L.noticeOn)return['已通知退租','#d99a00'];if(L.rolledFrom&&!L.end)return['已轉不定期','#d99a00'];if(expiring(L))return['即將到期','#d99a00'];return['生效中','#00a05a']}
@@ -671,12 +673,12 @@ function endLeaseDlg(id){const L=id&&leaseOf(id)||activeLease(id);if(!L)return;c
   const h=()=>{const d=$('#dlgB [name=date]').value;$('#endHint').textContent=d>today()?`退租日在將來：合約保持生效，${d} 之後自動完結，車位那時才變空置。期間照常開單。`:`合約即時完結，車位變空置，接着進行結算（${rg().dep}、欠款、預收）。`};onDlg('input',h);h()}
 function unendLease(id){const L=leaseOf(id);commit(()=>{L.end=L.endBefore||'';L.noticeOn='';delete L.endBefore;genBills([L]);applyCredit(L.tenantId,S.bills.filter(b=>b.leaseId===L.id));syncSpaces();if(spaceOf(L.spaceId))log(L.spaceId,`取消退租通知（合約 ${L.no}）`)},'已取消退租通知',{fin:true});setTimeout(()=>leaseView(id),0)}
 // settle an ended lease: credit and deposit against what is owed, then refund what is left
-function settleDlg(id){const L=leaseOf(id),t=tenOf(L.tenantId),due=sumDue(S.bills.filter(b=>b.leaseId===L.id)),bal=depBal(L),cr=credit(L.tenantId),other=S.leases.some(x=>x!==L&&x.tenantId===L.tenantId&&x.status==='active'),D=rg().dep;
+function settleDlg(id){const L=leaseOf(id),t=tenOf(L.tenantId),due=sumDue(settleBills(L)),bal=depBal(L),cr=credit(L.tenantId),other=S.leases.some(x=>x!==L&&x.tenantId===L.tenantId&&x.status==='active'),D=rg().dep;
   const ck=(n,on,l)=>`<label class="row" style="font-size:15px"><input type="checkbox" name="${n}" ${on?'checked':''} style="width:auto">${l}</label>`;
   openDlg('結算 '+L.no+(t?' · '+t.name:''),`<div class="kv"><div><span>合約未付</span><b style="color:${due?'var(--red)':'inherit'}">${money(due)}</b></div><div><span>${D}結餘</span><b>${money(bal)}</b></div><div><span>租戶預收</span><b>${money(cr)}</b></div></div>
     ${cr>0&&due>0?ck('useCr',1,'先用預收抵銷未付'):''}${bal>0&&due>0?ck('offDep',1,`用${D}抵銷未付`):''}${bal>0?ck('refDep',1,`退還餘下${D}`):''}${cr>0?ck('refCr',!other,'退還餘下預收'+(other?'（這位租戶仍有其他合約，可留作日後沖銷）':'')):''}
     <div class="g2">${fi('日期','date',today(),'date','required')}${fs('退款方式','method',defMethod(),methodOpts())}</div><div class="box" id="stl"></div>`,
-  fd=>{commit(()=>{const open=()=>S.bills.filter(b=>b.leaseId===L.id&&dueOf(b)>0).sort((a,b)=>(a.due||'').localeCompare(b.due||''));
+  fd=>{commit(()=>{const open=()=>settleBills(L).filter(b=>dueOf(b)>0).sort((a,b)=>(a.due||'').localeCompare(b.due||''));
       if(fd.useCr)applyCredit(L.tenantId,open());
       if(fd.offDep){const amt=r2(Math.min(depBal(L),sumDue(open())));if(amt>0)depOffset(L,amt,open().map(b=>b.id),fd.date,'退租結算')}
       if(fd.refDep){const r=depBal(L);if(r>0)L.dep.push({id:uid(),date:fd.date,type:'退還',amount:r,notes:'退租結算'+(fd.method?'，'+fd.method:'')})}
