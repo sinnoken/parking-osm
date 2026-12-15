@@ -200,7 +200,7 @@ table.keys td{padding:6px 8px;border-bottom:1px solid var(--line);font-size:15px
     <div id="map"></div>
     <div class="tools">
       <div class="seg" role="group" aria-label="模式"><button data-act="viewMode" class="on" title="檢視：車位鎖定，查看營運狀況 (E)">檢視</button><button data-act="editMode" title="編輯：移動、旋轉、新增車位 (E)">編輯</button></div>
-      <div class="seg vw cmseg" id="cmodeSeg" role="group" aria-label="地圖上色"><span class="segl">上色</span><button data-act="cm" data-c="use" class="on" title="按用途上色（空置、已租、預留、維修）">用途</button><button data-act="cm" data-c="park" title="按可否臨停上色（可臨停、臨停中、月租位）">臨停</button><button data-act="cm" data-c="pay" title="按繳費狀況上色（逾期、未付、已繳清）">繳費</button><button data-act="cm" data-c="lease" title="按合約到期上色（已過期、30 日內到期）">合約</button><button data-act="cm" data-c="stay" title="按在場時長上色">在場</button><button data-act="cm" data-c="type" title="按車位類型上色">類型</button></div>
+      <div class="seg vw cmseg" id="cmodeSeg" role="group" aria-label="地圖上色"><span class="segl">上色</span><button data-act="cm" data-c="use" class="on" title="按狀態上色（空置、已租、預留、維修）">狀態</button><button data-act="cm" data-c="park" title="按可否臨停上色（可臨停、臨停中、月租位）">臨停</button><button data-act="cm" data-c="pay" title="按繳費狀況上色（逾期、未付、已繳清）">繳費</button><button data-act="cm" data-c="lease" title="按合約到期上色（已過期、30 日內到期）">合約</button><button data-act="cm" data-c="stay" title="按在場時長上色">在場</button><button data-act="cm" data-c="type" title="按車位類型上色">類型</button></div>
       <button class="ed" data-mode="select" title="點擊選取、直接拖曳移動；Shift+點擊多選，Shift+拖曳框選 (V)">選取／移動</button>
       <button class="ed mo" data-act="toolsToggle">繪圖工具 ▾</button>
       <button data-act="multi" title="開啟後點擊車位即加入或移除選取，適合觸控 (M)">多選</button>
@@ -278,8 +278,8 @@ td .row button{min-height:34px;padding:3px 11px;font-size:14px}
 </div></section>
 
 <section id="v-bills" class="view"><div class="wrap">
-  <div class="bhead"><h1>帳單及收款</h1><div class="seg" id="bseg" role="tablist"><button data-act="bp" data-p="mx" class="on">收款表</button><button data-act="bp" data-p="list">帳單清單</button><button data-act="bp" data-p="pays">收款紀錄</button></div><span class="sp"></span><button class="pri" data-act="recv">記錄收款（對帳）</button></div>
-  <div id="bp-mx" class="bp"><div class="muted">每份合約按繳費週期自動開單。這裏按月看每一期是否已繳；點格子可以收款或看帳單。</div>
+  <div class="bhead"><h1>帳單及收款</h1><div class="seg" id="bseg" role="tablist"><button data-act="bp" data-p="mx" class="on">收款表</button><button data-act="bp" data-p="list">帳單清單</button><button data-act="bp" data-p="pays">收款紀錄</button></div><span class="sp"></span><button class="pri" data-act="recv">收款及對帳</button></div>
+  <div id="bp-mx" class="bp"><div class="muted">每份合約按繳費週期自動開單。這裡按月看每一期是否已繳；點格子可以收款或看帳單。</div>
     <div class="fbar"><label class="row muted" style="gap:6px">由<input type="month" id="mxFrom"></label><select id="mxN" aria-label="月數"><option value="6">6 個月</option><option value="12">12 個月</option><option value="3">3 個月</option></select><select id="mxF" aria-label="篩選"><option value="">全部合約</option><option value="due">只看有欠款或未開單</option><option value="active">只看生效中</option></select><input id="mxQ" placeholder="車位、租戶、合約編號"><span class="sp"></span><button data-act="genNow">補開缺漏帳單</button><button data-act="csvMx">匯出 CSV</button></div>
     <div class="mxleg"><span class="mxc paid">已付</span><span class="mxc partial">部分已付</span><span class="mxc unpaid">未付</span><span class="mxc overdue">逾期</span><span class="mxc miss">未開單</span><span class="mxc miss">部分未開單</span><span class="mxc fut">未到期</span><span class="mxc wv">免收</span></div>
     <div class="muted" id="mxSum"></div><div id="mx" class="scroll"></div></div>
@@ -450,7 +450,7 @@ function commit(fn,msg,o={}){const snap=JSON.stringify(S);fn();pushUndo(snap,o.l
   if(!S.settings.demo&&!S.settings.lastBackup&&!S.settings.nagged&&S.spaces.length>=5){S.settings.nagged=true;persist();setTimeout(()=>toast(`你已建立 ${S.spaces.length} 個車位。資料只存在這部電腦的瀏覽器，建議現在下載一份備份。`,{sticky:true,act:'exportJson',actL:'下載備份'}),500)}}
 function restore(json){S=normalize(JSON.parse(json));if(sel&&!spaceOf(sel))sel=null;persist();renderAll()}
 function doUndo(force){const u=undo[undo.length-1];if(!u)return toast('沒有可復原的操作');
-  if(u.fin&&force!==true)return openDlg('復原帳務操作？',`<p style="margin:0">上一步是帳務操作：「${esc(u.l)}」。復原後這筆紀錄會被撤銷，確定嗎？</p>`,()=>{setTimeout(()=>doUndo(true),0)},'確定復原',{danger:true});
+  if(u.fin&&force!==true)return openDlg('復原帳務操作？',`<p style="margin:0">上一步是帳務操作：「${esc(u.l)}」。復原後這筆紀錄會取消，確定嗎？</p>`,()=>{setTimeout(()=>doUndo(true),0)},'確定復原',{danger:true});
   undo.pop();redo.push({s:JSON.stringify(S),l:u.l,fin:u.fin});restore(u.s);updUndo();toast('已復原：'+u.l,{redo:true})}
 function doRedo(){const r=redo.pop();if(!r)return toast('沒有可重做的操作');undo.push({s:JSON.stringify(S),l:r.l,fin:r.fin});restore(r.s);updUndo();toast('已重做：'+r.l)}
 function updUndo(){const b=$('#undoBtn');if(!b)return;b.disabled=!undo.length;b.title=undo.length?'復原：'+undo[undo.length-1].l+'（Ctrl+Z）':'沒有可復原的操作'}
@@ -582,7 +582,7 @@ function newLease(o){const L={id:uid(),no:'L-'+p3(++S.lseq),spaceId:o.spaceId,te
   charges:o.charges.filter(c=>c.item&&+c.amount>0).map(c=>({id:uid(),item:c.item,amount:r2(+c.amount),from:o.start,to:''})),dep:[],free:[],notes:o.notes||'',created:today()};
   if(+o.deposit>0&&o.depPaid)L.dep.push({id:uid(),date:o.start<today()?o.start:today(),type:'收取',amount:r2(+o.deposit),notes:''});L.depAgreed=r2(+o.deposit||0);S.leases.push(L);return L}
 function rentDlg(id){const s=spaceOf(id),d=S.settings,rate=s.type==='電單車'?Math.round(d.monthly/4):+d.monthly,has=S.tenants.some(t=>!t.archived),cur=curLease(id),st0=cur&&cur.end?addDays(cur.end,1):today();
-  if(s.use==='visitor')return toast(`${s.code} 是臨停位，要先把租用方式改為月租位或兩用`);if(cur&&!cur.end)return toast(`${s.code} 的合約 ${cur.no} 是不定期，要先設定完約日或退租，才可以預約下一位租戶`);
+  if(s.use==='visitor')return toast(`${s.code} 是臨停位，要先把租用方式改為月租位或兩用位`);if(cur&&!cur.end)return toast(`${s.code} 的合約 ${cur.no} 是不定期，要先設定完約日或退租，才可以預約下一位租戶`);
   openDlg((cur?'預約 ':'出租 ')+s.code,`${cur?`<div class="box">現有合約 ${esc(cur.no)}（${esc(tenOf(cur.tenantId)?.name||'')}）至 ${esc(cur.end)}；新合約最早 ${esc(st0)} 起。</div>`:''}${fs('租戶 *','tid',has?'':'__new',[...(has?[['','— 請選擇 —']]:[]),...tenOpts().slice(1),['__new','＋ 新增租戶']])}
     <div id="newT" class="box" style="display:${has?'none':'flex'}"><div class="g2">${fi('姓名／公司名稱 *','nname','')}${fi('電話','nphone','','tel')}</div>${fi('車牌（多個以逗號分隔）','nplates','')}</div>
     <div class="g2">${fi('起租日 *','start',st0,'date','required')}${fi('完約日','end',yearEnd(st0),'date')}${fs('繳費週期','cycle','1',[['1','每月'],['3','每季'],['12','每年']])}${fi('每期繳費日（每月第幾日）','dueDay',d.dueDay,'number','min="1" max="28"')}</div>
@@ -670,7 +670,7 @@ function endLeaseDlg(id){const L=id&&leaseOf(id)||activeLease(id);if(!L)return;c
     commit(()=>{if(!L.noticeOn)L.endBefore=L.end;cutLease(L,fd.date);if(now){L.status='ended';L.endedOn=fd.date;L.noticeOn=''}else L.noticeOn=today();syncSpaces();
       if(s)log(s.id,now?`退租：${t?t.name:''}（合約 ${L.no}），最後計租日 ${fd.date}`:`${t?t.name:''} 通知退租（合約 ${L.no}），${fd.date} 後完結`)},now?`${s?s.code:L.no} 已退租`:`已記錄退租通知：合約會在 ${fd.date} 後完結`,{fin:true});
     if(now&&(needSettle(L)||credit(L.tenantId)>0))setTimeout(()=>settleDlg(L.id),0)},'確認退租',{danger:true});
-  const h=()=>{const d=$('#dlgB [name=date]').value;$('#endHint').textContent=d>today()?`退租日在將來：合約保持生效，${d} 之後自動完結，車位那時才變空置。期間照常開單。`:`合約即時完結，車位變空置，接着進行結算（${rg().dep}、欠款、預收）。`};onDlg('input',h);h()}
+  const h=()=>{const d=$('#dlgB [name=date]').value;$('#endHint').textContent=d>today()?`退租日在將來：合約保持生效，${d} 之後自動完結，車位那時才變空置。期間照常開單。`:`合約即時完結，車位變空置，接著進行結算（${rg().dep}、欠款、預收）。`};onDlg('input',h);h()}
 function unendLease(id){const L=leaseOf(id);commit(()=>{L.end=L.endBefore||'';L.noticeOn='';delete L.endBefore;genBills([L]);applyCredit(L.tenantId,S.bills.filter(b=>b.leaseId===L.id));syncSpaces();if(spaceOf(L.spaceId))log(L.spaceId,`取消退租通知（合約 ${L.no}）`)},'已取消退租通知',{fin:true});setTimeout(()=>leaseView(id),0)}
 // settle an ended lease: credit and deposit against what is owed, then refund what is left
 function settleDlg(id){const L=leaseOf(id),t=tenOf(L.tenantId),due=sumDue(settleBills(L)),bal=depBal(L),cr=credit(L.tenantId),other=S.leases.some(x=>x!==L&&x.tenantId===L.tenantId&&x.status==='active'),D=rg().dep;
@@ -725,7 +725,7 @@ function rebill(L,from,why='改價，已按新收費重開'){const bs=S.bills.fi
 /* --- bills --- */
 function billDlg(id,preset={}){const b=id?S.bills.find(x=>x.id===id):Object.assign({spaceId:'',tenantId:'',period:curYM(),desc:'',amount:'',due:addDays(today(),14),notes:''},preset);
   openDlg(id?'編輯帳單 '+b.no:'新增帳單（雜項）',`<div class="g2">${fs('車位','spaceId',b.spaceId,spOpts())}${fs('租戶','tenantId',b.tenantId,b.tenantId&&!tenOpts().some(o=>o[0]===b.tenantId)?[...tenOpts(),[b.tenantId,bTen(b)+'（已封存）']]:tenOpts())}${fi('期間','period',b.period,'month',b.leaseId?'readonly':'')}${fi('金額 *','amount',b.amount,'number','step="0.01" min="0" required'+(b.leaseId?' readonly':''))}</div>${fi('項目說明','desc',b.desc)}${fi('到期日','due',b.due,'date')}<label class="f">備註<textarea name="notes" rows="2">${esc(b.notes)}</textarea></label>
-    ${b.leaseId?'<div class="muted">這張是合約帳單，金額和期間由合約決定。要改金額：在合約「調整收費」（系統會作廢並重開），或作廢這張帳單。</div>':'<div class="muted">租金帳單由合約自動產生；這裏用來開雜費、補收、罰款等。</div>'}`,
+    ${b.leaseId?'<div class="muted">這張是合約帳單，金額和期間由合約決定。要改金額：在合約「調整收費」（系統會作廢並重開），或作廢這張帳單。</div>':'<div class="muted">租金帳單由合約自動產生；這裡用來開雜費、補收、罰款等。</div>'}`,
   fd=>{if(id&&b.leaseId){fd.amount=b.amount;fd.period=b.period}if(fd.amount===''||!(+fd.amount>=0))return dlgErr('請填寫金額');fd.amount=r2(+fd.amount);if(id&&fd.amount<+b.paid)return dlgErr('金額不能少於已收的 '+money(b.paid));fd.tenantName=tenOf(fd.tenantId)?.name||(id&&fd.tenantId===b.tenantId?b.tenantName:'');
     commit(()=>{if(id){Object.assign(b,fd);if(!b.leaseId||(b.lines||[]).length<=1)b.lines=[{item:fd.desc||'費用',amount:fd.amount}]}else S.bills.push({id:uid(),no:nextNo(),leaseId:'',lines:[{item:fd.desc||'費用',amount:fd.amount}],paid:0,paidOn:'',method:'',rcNo:'',void:'',noReissue:false,periodEnd:'',...fd});recalc()},id?'帳單已更新':'已新增帳單',{fin:true})},id?'儲存':'新增帳單')}
 // collect money for one bill (full or part)
@@ -761,7 +761,7 @@ function voidDlg(id){const b=S.bills.find(x=>x.id===id);
     ${b.leaseId?fs('這一期','re',b.noReissue?'no':'yes',[['yes','按合約重新開立正確帳單'],['no','免收，不再開單']]):''}`,
   fd=>{if(!fd.reason.trim())return dlgErr('請填寫作廢原因');commit(()=>{const L=b.leaseId&&leaseOf(b.leaseId);if(L&&fd.re!=='no')reissue(L,[b],'作廢重開：'+fd.reason.trim());else{b.void=today()+' '+fd.reason.trim();b.noReissue=fd.re==='no';S.pays.forEach(p=>{p.alloc=p.alloc.filter(a=>a.billId!==b.id)});recalc()}if(b.spaceId)log(b.spaceId,`作廢帳單 ${b.no}：${fd.reason.trim()}`)},'已作廢 '+b.no+(b.leaseId&&fd.re!=='no'?'，已按合約重開':''),{fin:true})},'確定作廢',{danger:true})}
 function payVoidDlg(id){const p=S.pays.find(x=>x.id===id);
-  openDlg((p.refund?'沖正退款 ':'沖正收款 ')+p.no,`<p style="margin:0">${p.refund?`沖正後，這筆 ${money(-p.amount)} 退款會作廢，錢會回到租戶的預收。`:`沖正後，這筆 ${money(p.amount)} 收款會作廢，已沖銷的帳單會變回未付。用於入錯數、退票等情況。${p.fromDep?rg().dep+'扣減紀錄會一併取消。':''}`}</p>${fi('原因 *','reason','','text','required')}`,
+  openDlg((p.refund?'沖正退款 ':'沖正收款 ')+p.no,`<p style="margin:0">${p.refund?`沖正後，這筆 ${money(-p.amount)} 退款會作廢，錢會回到租戶的預收。`:`沖正後，這筆 ${money(p.amount)} 收款會作廢，已沖銷的帳單會變回未付。用於金額記錯、退票等情況。${p.fromDep?rg().dep+'扣減紀錄會一併取消。':''}`}</p>${fi('原因 *','reason','','text','required')}`,
   fd=>{if(!fd.reason.trim())return dlgErr('請填寫原因');const rf=p.alloc.filter(a=>a.refund&&S.pays.some(x=>x.id===a.refund&&!x.void));if(rf.length)return dlgErr('這筆收款有部分已退還，請先沖正退款單 '+rf.map(a=>S.pays.find(x=>x.id===a.refund).no).join('、'));
     commit(()=>{p.void=today()+' '+fd.reason.trim();if(p.refund)S.pays.forEach(x=>{x.alloc=x.alloc.filter(a=>a.refund!==p.id)});if(p.fromDep)S.leases.forEach(L=>{L.dep=L.dep.filter(d=>d.payId!==p.id)});recalc()},'已沖正 '+p.no,{fin:true})},'確定沖正',{danger:true})}
 
@@ -800,11 +800,13 @@ function payRcptDlg(id){const p=S.pays.find(x=>x.id===id);openDlg('收據 '+p.no
 function tenantView(id){const t=tenOf(id);if(!t)return;const ls=S.leases.filter(l=>l.tenantId===id).sort((a,b)=>(a.status==='active'?0:1)-(b.status==='active'?0:1)||b.start.localeCompare(a.start)),bs=S.bills.filter(b=>b.tenantId===id&&!b.void).sort((a,b)=>(dueOf(b)>0)-(dueOf(a)>0)||b.period.localeCompare(a.period)),due=sumDue(bs),cr=credit(id);
   openDlg(t.name+(t.archived?'（已封存）':''),`<div class="muted">${esc([t.company&&t.company!==t.name?t.company:'',t.phone?'電話 '+t.phone:'',t.email,t.plates?'車牌 '+t.plates:''].filter(Boolean).join(' · '))}</div>
   <div class="g2"><div class="box"><span class="muted">未付</span><div class="big" style="color:${due?'var(--red)':'inherit'}">${money(due)}</div>${cr?`<span class="muted">預收 ${money(cr)}</span>`:''}</div><div class="box"><span class="muted">合約</span><div>${ls.map(l=>`<a class="lk" data-act="leaseView" data-id="${l.id}"><b>${esc(l.no)}</b> ${esc(spaceOf(l.spaceId)?.code||'')} <span class="muted">${leaseStat(l)[0]}</span></a>`).join('<br>')||'沒有'}</div></div></div>
-  <div class="row">${due||cr?`<button type="button" class="pri" data-act="recv" data-id="${t.id}">收款及對帳</button>`:''}${cr>0?`<button type="button" data-act="refund" data-id="${t.id}">退還預收</button>`:''}${due?`<button type="button" data-act="printStmt" data-id="${t.id}">列印結欠單</button>`:''}${t.archived?'':`<button type="button" data-act="editTenant" data-id="${t.id}">編輯資料</button>`}</div>
+  <div class="row">${due||cr?`<button type="button" class="pri" data-act="recv" data-id="${t.id}">收款及對帳</button>`:''}${cr>0?`<button type="button" data-act="refund" data-id="${t.id}">退還預收</button>`:''}${due?`<button type="button" data-act="printStmt" data-id="${t.id}">列印繳費通知</button>`:''}${t.archived?'':`<button type="button" data-act="editTenant" data-id="${t.id}">編輯資料</button>`}</div>
   <div><b>帳單</b>${bs.map(b=>billRow(b,true)).join('')||'<div class="muted">沒有帳單</div>'}</div>`,()=>{},'關閉')}
 
 /* ---------- parking sessions (進出紀錄): every stay is a record; the space only mirrors the car that is on it now ---------- */
-const USE={monthly:'月租位',visitor:'臨停位',both:'兩用'};
+const USE={monthly:'月租位',visitor:'臨停位',both:'兩用位'};
+// the reason saved for a hand-edited fee keeps its old value; only the label is reworded
+const rsnL=r=>String(r||'').replace(/^人手修改/,'手動修改');
 // plates match ignoring case, spaces and '-' (TTA7766 = TTA-7766); the stored spelling is kept
 const plateKey=p=>String(p||'').toUpperCase().replace(/[\s-]/g,'');
 const tenantOfPlate=pl=>{const k=plateKey(pl);return k?S.tenants.find(t=>!t.archived&&(t.plates||'').split(',').some(x=>plateKey(x)===k)):null};
@@ -820,7 +822,7 @@ const isOwn=(s,plate)=>{const L=curLease(s.id),t=tenantOfPlate(plate);return!!(L
 // what needs confirming before this car goes on this space; BLOCK: cannot be overridden
 function parkWarn(s,plate){if(s.status==='maint')return'BLOCK:車位維修中';if(s.since)return'BLOCK:車位已有車 '+s.plate;const L=curLease(s.id),t=tenantOfPlate(plate);
   if(L)return t&&t.id===L.tenantId?'':`這是 ${tenOf(L.tenantId)?.name||''} 的月租位（合約 ${L.no}），${plate} 不是登記車牌；確認後按臨停收費`;
-  if(s.status==='reserved')return'這個車位設為保留；確認後按臨停收費';if(s.use==='monthly')return'這是月租位（未出租），一般不作臨停；確認後按臨停收費';
+  if(s.status==='reserved')return'這個車位設為預留；確認後按臨停收費';if(s.use==='monthly')return'這是月租位（未出租），一般不作臨停；確認後按臨停收費';
   if(t){const own=S.leases.find(l=>l.status==='active'&&l.tenantId===t.id&&l.start<=today());if(own)return`${plate} 是 ${t.name} 的車，他的月租位是 ${spaceOf(own.spaceId)?.code||''}；泊這裏按臨停收費`}return''}
 // tenant cars go to their own free space; visitors to a 臨停位 first, then a 兩用 space
 function suggestSpace(plate){const t=tenantOfPlate(plate);if(t){const own=S.leases.filter(l=>l.status==='active'&&l.tenantId===t.id&&l.start<=today()).map(l=>spaceOf(l.spaceId)).find(s=>s&&!s.since&&s.status!=='maint');if(own)return own}
@@ -833,19 +835,19 @@ function feeOf(s){const x=sessOf(s.sess);return x?calcFee(x.plan,x.rate,x.in,new
 const sessStat=x=>{if(x.void)return['作廢','#7a8490'];if(!x.out)return['在場','#e6261f'];const b=S.bills.find(y=>y.id===x.billId);if(b&&dueOf(b)>0)return['未付','#d99a00'];return x.plan==='free'?['月租戶','#0891b2']:['已離場','#00a05a']};
 const durOf=x=>durTxt((x.out?new Date(x.out):new Date())-new Date(x.in));
 function checkInDlg(id,plate0){const pre=id?spaceOf(id):null,L0=pre&&curLease(pre.id);
-  const opts=S.spaces.filter(s=>!s.since&&s.status!=='maint').sort(byCode).map(s=>{const L=curLease(s.id);return[s.id,s.code+' · '+(L?'月租 '+(tenOf(L.tenantId)?.name||''):USE[s.use]+(s.status==='reserved'?'（保留）':''))]});
+  const opts=S.spaces.filter(s=>!s.since&&s.status!=='maint').sort(byCode).map(s=>{const L=curLease(s.id);return[s.id,s.code+' · '+(L?'月租 '+(tenOf(L.tenantId)?.name||''):USE[s.use]+(s.status==='reserved'?'（預留）':''))]});
   openDlg('車輛進場'+(pre?' '+pre.code:''),`${fi('車牌 *','plate',plate0||(L0?(tenOf(L0.tenantId)?.plates||'').split(',')[0].trim():''),'text','required autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"')}
     ${fs('車位','spaceId',pre?pre.id:'',[['','— 由系統建議 —'],...opts])}<div class="box" id="ciInfo"></div>
     <label class="row" id="ciCk" style="font-size:15px" hidden><input type="checkbox" name="force" style="width:auto"><span>已確認，照樣進場</span></label>
     <div class="g2" id="ciFee">${fs('收費方式','tplan','hourly',[['hourly','時租'],['daily','日租']])}${fi('單價','trate',S.settings.hourly,'number','min="0" step="0.01"')}</div>${fi('進場時間','since',dtLocal(new Date()),'datetime-local')}
     <div class="muted">時租：${S.settings.grace} 分鐘內免費，每 ${S.settings.unit} 分鐘計一次${+S.settings.cap?`，由進場起每 24 小時上限 ${money(S.settings.cap)}`:''}。</div>`,
   fd=>{const plate=fd.plate.toUpperCase().trim().replace(/\s+/g,' ');if(!plate)return dlgErr('請填寫車牌');const dup=openSess().find(x=>plateKey(x.plate)===plateKey(plate));if(dup)return dlgErr(`${plate} 已在場（車位 ${spaceOf(dup.spaceId)?.code||''}），請先離場`);
-    const s=spaceOf(fd.spaceId)||suggestSpace(plate);if(!s)return dlgErr('沒有可臨停的空位，請在「車位」揀一個');const w=parkWarn(s,plate);if(w.startsWith('BLOCK:'))return dlgErr(w.slice(6));if(w&&!fd.force)return dlgErr('請先剔選確認：'+w);
+    const s=spaceOf(fd.spaceId)||suggestSpace(plate);if(!s)return dlgErr('沒有可臨停的車位，請在「車位」選一個');const w=parkWarn(s,plate);if(w.startsWith('BLOCK:'))return dlgErr(w.slice(6));if(w&&!fd.force)return dlgErr('請先勾選確認：'+w);
     const inT=fd.since?new Date(fd.since):new Date();if(inT>Date.now()+6e4)return dlgErr('進場時間不能在將來');const own=isOwn(s,plate),t=tenantOfPlate(plate);
     commit(()=>{const x={id:uid(),no:'P-'+(++S.pseq),plate,spaceId:s.id,tenantId:t?t.id:'',plan:own?'free':fd.tplan,rate:own?0:(+fd.trate||(fd.tplan==='daily'?+S.settings.daily:+S.settings.hourly)),in:inT.toISOString(),out:'',fee:0,amount:0,reason:'',billId:'',void:'',notes:w?'進場時確認：'+w:''};
       S.sessions.push(x);mirror(s,x);log(s.id,`車輛進場 ${plate}${own?'（月租戶）':''}${w?'（已確認：'+w+'）':''}`)},`${s.code} 已進場 ${plate}`)},'確認進場');
   const q=n=>$(`#dlgB [name=${n}]`),upd=()=>{const plate=q('plate').value.toUpperCase().trim(),s=spaceOf(q('spaceId').value)||(plate?suggestSpace(plate):null),w=s&&plate?parkWarn(s,plate):'',own=!!(s&&plate&&isOwn(s,plate)),t=plate?tenantOfPlate(plate):null;
-    $('#ciInfo').innerHTML=!s?'<span class="od">沒有可臨停的空位，請在「車位」揀一個</span>':`車位 <b>${esc(s.code)}</b>${q('spaceId').value?'':'（系統建議）'} · ${esc(curLease(s.id)?'月租位（已出租）':USE[s.use])}${t?` · 登記車主 ${esc(t.name)}`:''}${own?'<br>月租戶泊自己的車位，不收費。':''}${w?`<br><span class="od">${esc(w.replace('BLOCK:',''))}</span>`:''}`;
+    $('#ciInfo').innerHTML=!s?'<span class="od">沒有可臨停的車位，請在「車位」選一個</span>':`車位 <b>${esc(s.code)}</b>${q('spaceId').value?'':'（系統建議）'} · ${esc(curLease(s.id)?'月租位（已出租）':USE[s.use])}${t?` · 登記車主 ${esc(t.name)}`:''}${own?'<br>月租戶泊自己的車位，不收費。':''}${w?`<br><span class="od">${esc(w.replace('BLOCK:',''))}</span>`:''}`;
     $('#ciCk').hidden=!w||w.startsWith('BLOCK:');$('#ciFee').hidden=own};
   onDlg('input',e=>{if(e.target.name==='trate')e.target.dataset.t=1;upd()});onDlg('change',e=>{if(e.target.name==='tplan'){const tr=q('trate');if(!tr.dataset.t)tr.value=e.target.value==='daily'?S.settings.daily:S.settings.hourly}upd()});upd()}
 const parkBill=x=>{const d=fmt(new Date(x.out));return{id:uid(),no:nextNo(),leaseId:'',sessionId:x.id,spaceId:x.spaceId,tenantId:x.tenantId,tenantName:tenOf(x.tenantId)?.name||'臨停 '+x.plate,plate:x.plate,period:d.slice(0,7),periodEnd:'',
@@ -855,7 +857,7 @@ function checkOutDlg(id){const s=spaceOf(id),x=s?sessOf(s.sess):sessOf(id);if(!x
     ${fi('離場時間','out',dtLocal(new Date()),'datetime-local','required')}<div class="box" id="coCalc"></div>
     ${free?'':`<div class="g2">${fi('實收金額','amount','','number','step="0.01" min="0"')}${fs('付款方式','method',defMethod(),methodOpts())}</div>
     <div class="g2" id="coWhy" hidden>${fs('實收與應收不同的原因 *','reason','',[['','— 請選擇 —'],['優惠','優惠'],['豁免','豁免'],['計錯修正','計錯修正'],['其他','其他']])}${fi('說明','why','')}</div>
-    <label class="row" style="font-size:15px"><input type="checkbox" name="paid" checked style="width:auto">已即時收款（不剔即記為未付，日後按車牌追收）</label>`}`,
+    <label class="row" style="font-size:15px"><input type="checkbox" name="paid" checked style="width:auto">已即時收款（不勾選即記為未付，日後按車牌追收）</label>`}`,
   fd=>{const i0=new Date(x.in),o=new Date(Math.max(+new Date(fd.out),+i0));if(new Date(fd.out)<new Date(i0-i0%6e4))return dlgErr('離場時間不能早於進場時間');if(o>Date.now()+6e4)return dlgErr('離場時間不能在將來');const outT=o.toISOString(),fee=calcFee(x.plan,x.rate,x.in,outT),amt=free?0:(fd.amount===''?fee:r2(+fd.amount));
     if(!(amt>=0))return dlgErr('金額不正確');if(Math.abs(amt-fee)>.005&&!fd.reason)return dlgErr(`實收 ${money(amt)} 與應收 ${money(fee)} 不同，請選擇原因`);
     commit(()=>{closeSess(x,{out:outT,fee,amount:amt,reason:fd.reason?fd.reason+(fd.why?'：'+fd.why:''):'',paid:!!fd.paid,method:fd.method})},`${x.plate} 已離場${amt?(fd.paid?'，已收 ':'，未付 ')+money(amt):''}`,{fin:true,label:'離場結算 '+x.plate})},'完成離場');
@@ -874,9 +876,9 @@ function reParkBill(x,why){const old=S.bills.find(b=>b.id===x.billId),src=[];
 function sessDlg(id){const x=sessOf(id),open=!x.out,sp=spaceOf(x.spaceId),free=x.plan==='free';
   openDlg('修改停車紀錄 '+x.no,`<div class="g2">${fi('車牌','plate',x.plate,'text','required style="text-transform:uppercase"')}${open?fs('車位','spaceId',x.spaceId,S.spaces.filter(s=>s.id===x.spaceId||(!s.since&&s.status!=='maint')).sort(byCode).map(s=>[s.id,s.code+(s.id===x.spaceId?'（現在）':' · '+(curLease(s.id)?'月租位':USE[s.use]))])):''}${fi('進場時間','in',dtLocal(new Date(x.in)),'datetime-local','required')}${open?'':fi('離場時間','out',dtLocal(new Date(x.out)),'datetime-local','required')}
     ${free?'':fs('收費方式','plan',x.plan,[['hourly','時租'],['daily','日租']])+fi('單價','rate',x.rate,'number','min="0" step="0.01"')}${open||free?'':fi('實收金額（留空＝按時間重算）','amount','','number','min="0" step="0.01"')}${fi('備註','notes',x.notes)}</div>
-    ${open?'':`<div class="muted">原本實收 ${money(x.amount)}${x.reason?'（'+esc(x.reason)+'）':''}。改時間或收費後如金額不同，原帳單會作廢重開；已收的錢轉到新帳單，臨停車多收的部分會開退款單。</div>`}<label class="row" id="sfCk" style="font-size:15px" hidden><input type="checkbox" name="force" style="width:auto"><span id="sfW"></span></label>`,
+    ${open?'':`<div class="muted">原本實收 ${money(x.amount)}${x.reason?'（'+esc(rsnL(x.reason))+'）':''}。改時間或收費後如金額不同，原帳單會作廢重開；已收的錢轉到新帳單，臨停車多收的部分會開退款單。</div>`}<label class="row" id="sfCk" style="font-size:15px" hidden><input type="checkbox" name="force" style="width:auto"><span id="sfW"></span></label>`,
   fd=>{const plate=fd.plate.toUpperCase().trim().replace(/\s+/g,' ');if(!plate)return dlgErr('請填寫車牌');const inT=new Date(fd.in),outT=open?null:new Date(fd.out);if(inT>Date.now()+6e4)return dlgErr('進場時間不能在將來');if(outT&&outT<inT)return dlgErr('離場時間不能早於進場時間');
-    const to=open?spaceOf(fd.spaceId):sp;if(open&&to.id!==x.spaceId){const w=parkWarn(to,plate);if(w.startsWith('BLOCK:'))return dlgErr(w.slice(6));if(w&&!fd.force)return dlgErr('請先剔選確認：'+w)}
+    const to=open?spaceOf(fd.spaceId):sp;if(open&&to.id!==x.spaceId){const w=parkWarn(to,plate);if(w.startsWith('BLOCK:'))return dlgErr(w.slice(6));if(w&&!fd.force)return dlgErr('請先勾選確認：'+w)}
     const plan=free?'free':fd.plan,rate=free?0:+fd.rate||0;let fee=0,amt=0;if(!open){fee=calcFee(plan,rate,inT,outT);const same=inT.toISOString()===x.in&&outT.toISOString()===x.out&&plan===x.plan&&rate===+x.rate;amt=fd.amount!==''?Math.max(0,r2(+fd.amount)):same?x.amount:fee}
     let extra=0;commit(()=>{const t=tenantOfPlate(plate);Object.assign(x,{plate,in:inT.toISOString(),plan,rate,notes:fd.notes,tenantId:t?t.id:x.tenantId});
       if(open){if(to.id!==x.spaceId){const from=spaceOf(x.spaceId);if(from)mirror(from,null);x.spaceId=to.id;log(to.id,`${plate} 由 ${from?.code||''} 移到此車位`)}mirror(to,x)}
@@ -884,7 +886,7 @@ function sessDlg(id){const x=sessOf(id),open=!x.out,sp=spaceOf(x.spaceId),free=x
       if(sp)log(sp.id,`修改停車紀錄 ${x.no}`)},'已更新 '+x.no,{fin:!open});if(extra)setTimeout(()=>toast(`多收的 ${money(extra)} 已開退款單`,{sticky:true}),300)},'儲存');
   if(open){const h=()=>{const to=spaceOf($('#dlgB [name=spaceId]').value),w=to&&to.id!==x.spaceId?parkWarn(to,$('#dlgB [name=plate]').value.toUpperCase()):'';$('#sfCk').hidden=!w||w.startsWith('BLOCK:');$('#sfW').textContent=w.replace('BLOCK:','')};onDlg('change',h);h()}}
 function sessVoidDlg(id){const x=sessOf(id),b=S.bills.find(y=>y.id===x.billId&&!y.void);
-  openDlg('作廢停車紀錄 '+x.no,`<p style="margin:0">用於誤登記（例如入錯車牌、重複進場）。紀錄會保留並標示作廢${x.out?'':'，車位即時清空'}。${b?`停車費帳單 ${esc(b.no)} 會一併作廢${+b.paid?`；已收的 ${money(b.paid)} ${x.tenantId?'轉為租戶預收':'會開退款單'}`:''}。`:''}</p>${fi('原因 *','reason','','text','required')}`,
+  openDlg('作廢停車紀錄 '+x.no,`<p style="margin:0">用於誤登記（例如車牌輸入錯誤、重複進場）。紀錄會保留並標示作廢${x.out?'':'，車位即時清空'}。${b?`停車費帳單 ${esc(b.no)} 會一併作廢${+b.paid?`；已收的 ${money(b.paid)} ${x.tenantId?'轉為租戶預收':'會開退款單'}`:''}。`:''}</p>${fi('原因 *','reason','','text','required')}`,
   fd=>{if(!fd.reason.trim())return dlgErr('請填寫原因');commit(()=>{x.void=today()+' '+fd.reason.trim();const s=spaceOf(x.spaceId);if(!x.out&&s&&s.sess===x.id)mirror(s,null);if(b){x.amount=0;reParkBill(x,'停車紀錄作廢')}if(s)log(s.id,`作廢停車紀錄 ${x.no}：${fd.reason.trim()}`)},'已作廢 '+x.no,{fin:true})},'確定作廢',{danger:true})}
 let SF={d:'',st:''};
 function renderSess(){const d=$('#sfD').value,st=$('#sfS').value,q=plateKey($('#sfQ').value);
@@ -894,11 +896,11 @@ function renderSess(){const d=$('#sfD').value,st=$('#sfS').value,q=plateKey($('#
   $('#sfSum').textContent=`${live.length} 架次（臨停 ${vis.length}，月租戶 ${live.length-vis.length}）· 在場 ${live.filter(x=>!x.out).length} · 臨停實收 ${money(r2(done.reduce((a,x)=>a+ +x.amount,0)))}${due?` · 未付 ${money(due)}`:''}${avg?` · 平均停泊 ${durTxt(avg)}`:''}`;
   $('#tblSess').innerHTML=rows.length?`<table class="stack"><thead><tr><th>紀錄</th><th>車牌</th><th>車位</th><th>進場</th><th>離場</th><th>停泊</th><th>收費</th><th class="n">應收</th><th class="n">實收</th><th>狀態</th><th></th></tr></thead><tbody>${rows.map(x=>{const s=sessStat(x),b=S.bills.find(y=>y.id===x.billId&&!y.void),t=tenOf(x.tenantId);
     return `<tr class="${x.void?'isvoid':''}"><td class="nw"><b>${esc(x.no)}</b></td><td class="nw"><b>${esc(x.plate)}</b>${t?'<br><span class="muted">'+esc(t.name)+'</span>':''}</td><td class="nw"><a class="lk" data-act="goto" data-id="${x.spaceId}">${esc(spaceOf(x.spaceId)?.code||'—')}</a></td><td class="nw">${dtTxt(x.in)}</td><td class="nw">${x.out?dtTxt(x.out):'—'}</td><td class="nw">${durOf(x)}</td>
-    <td>${x.plan==='free'?'月租戶':PLANS[x.plan]+' '+money(x.rate)}</td><td class="n">${x.out?money(x.fee):x.plan==='free'?'—':'暫計 '+money(calcFee(x.plan,x.rate,x.in,new Date()))}</td><td class="n">${x.out?money(x.amount):'—'}${x.reason?'<br><span class="muted">'+esc(x.reason)+'</span>':''}</td><td>${pill(s)}${x.void?'<br><span class="muted">'+esc(x.void)+'</span>':''}</td>
+    <td>${x.plan==='free'?'月租戶':PLANS[x.plan]+' '+money(x.rate)}</td><td class="n">${x.out?money(x.fee):x.plan==='free'?'—':'暫計 '+money(calcFee(x.plan,x.rate,x.in,new Date()))}</td><td class="n">${x.out?money(x.amount):'—'}${x.reason?'<br><span class="muted">'+esc(rsnL(x.reason))+'</span>':''}</td><td>${pill(s)}${x.void?'<br><span class="muted">'+esc(x.void)+'</span>':''}</td>
     <td><div class="row" style="flex-wrap:nowrap">${x.void?'':!x.out?`<button class="pri" data-act="sOut" data-id="${x.id}">離場</button>`:''}${b&&dueOf(b)>0?`<button class="pri" data-act="pay" data-id="${b.id}">收款</button>`:''}${b&&b.paidOn?`<button data-act="rcpt" data-id="${b.id}">收據</button>`:''}${x.void?'':`<button data-act="sEdit" data-id="${x.id}">修改</button><button class="danger" data-act="sVoid" data-id="${x.id}">作廢</button>`}</div></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">沒有符合條件的停車紀錄</div>'}
 
 function batchDlg(){const c=batchCfg||{zone:'A',count:10,w:S.settings.w,h:S.settings.h,angle:0,gap:0,type:'標準'};
-  openDlg('批量新增一排車位',`<div class="g2">${fi('區域代號','zone',c.zone,'text','required')}${fi('數量','count',c.count,'number','min="1" max="200" required')}${fi('闊度（米）','w',c.w,'number','step="0.1"')}${fi('長度（米）','h',c.h,'number','step="0.1"')}${fi('角度（度）','angle',c.angle,'number','step="1"')}${fi('車位間距（米）','gap',c.gap,'number','step="0.1"')}</div>${fs('類型','type',c.type,typeOpts())}<div class="muted">按「放置」後，地圖上會顯示整排預覽，跟着滑鼠移動；點擊即放下。放置前可按 [ ] 轉向。</div>`,
+  openDlg('批量新增一排車位',`<div class="g2">${fi('區域代號','zone',c.zone,'text','required')}${fi('數量','count',c.count,'number','min="1" max="200" required')}${fi('闊度（米）','w',c.w,'number','step="0.1"')}${fi('長度（米）','h',c.h,'number','step="0.1"')}${fi('角度（度）','angle',c.angle,'number','step="1"')}${fi('車位間距（米）','gap',c.gap,'number','step="0.1"')}</div>${fs('類型','type',c.type,typeOpts())}<div class="muted">按「放置」後，地圖上會顯示整排預覽，跟著滑鼠移動；點擊即放下。放置前可按 [ ] 轉向。</div>`,
   fd=>{batchCfg={...fd,count:Math.min(200,Math.max(1,+fd.count||1)),w:+fd.w||2.5,h:+fd.h||5,angle:+fd.angle||0,gap:+fd.gap||0};setMode('batch')},'放置')}
 
 
@@ -944,7 +946,7 @@ const snapBase=l=>Object.fromEntries(l.map(id=>{const s=spaceOf(id);return[id,{l
 function syncSel(){for(const id of [...msel])if(!spaceOf(id))msel.delete(id);if(sel&&!spaceOf(sel))sel=null;if(!sel&&msel.size)sel=[...msel].pop();if(sel&&!msel.has(sel)){msel.clear();msel.add(sel)}if(!sel)msel.clear()}
 
 const LSTY={wall:{color:'#101418',weight:2.5,fill:false,interactive:false},aisle:{weight:0,fillColor:'#3a414a',fillOpacity:.16,interactive:false},entry:{color:'#007a45',weight:1,dashArray:'4 3',fillColor:'#00a05a',fillOpacity:.22,interactive:false},block:{color:'#5f6873',weight:1.5,fillColor:'#5f6873',fillOpacity:.3,interactive:false}};
-const CM={use:'按用途',park:'按可否臨停',pay:'按繳費狀況',lease:'按合約到期',stay:'按在場時長',type:'按車位類型'};
+const CM={use:'按狀態',park:'按可否臨停',pay:'按繳費狀況',lease:'按合約到期',stay:'按在場時長',type:'按車位類型'};
 const TYC={'標準':'#0a5cff','電動車充電':'#00a05a','傷殘人士':'#7c3aed','電單車':'#d99a00','貨車／大型':'#8a4b1d','訪客':'#0891b2'};
 function buildBillIx(){billIx={};const t=today();S.bills.forEach(b=>{const d=dueOf(b);if(!d)return;const k=billIx[b.spaceId]||(billIx[b.spaceId]={od:0,un:0});if(b.due&&b.due<t)k.od+=d;else k.un+=d})}
 // what colour a bay gets in view mode, by the chosen colouring
@@ -953,7 +955,7 @@ function catOf(s){const t=today();switch(cmode){
   case 'lease':{if(!s.tenantId)return['na','未出租','#b8bec6'];if(s.end&&s.end<t)return['ex','合約已過期','#e6261f'];if(s.end&&s.end<=addDays(t,30))return['soon','30 日內到期','#d99a00'];return['ok','合約有效','#00a05a']}
   case 'stay':{if(!s.since)return['none','沒有車','#b8bec6'];const hr=(Date.now()-new Date(s.since))/36e5;if(hr<2)return['a','2 小時內','#f8a3a3'];if(hr<8)return['b','2–8 小時','#ef4444'];if(hr<24)return['c','8–24 小時','#b91c1c'];return['d','超過 24 小時','#5b0a0a']}
   case 'type':return[s.type,tyL(s.type),TYC[s.type]||'#7a8490'];
-  case 'park':{const x=sessOf(s.sess);if(x&&x.plan!=='free')return['in','臨停中','#e6261f'];if(visitOK(s))return s.use==='visitor'?['v','可臨停（臨停位）','#00a05a']:['b','可臨停（兩用位）','#7fd1a8'];if(curLease(s.id)||s.use==='monthly')return['m','月租位','#0a5cff'];return['x','不可臨停（維修、保留或有車）','#b8bec6']}
+  case 'park':{const x=sessOf(s.sess);if(x&&x.plan!=='free')return['in','臨停中','#e6261f'];if(visitOK(s))return s.use==='visitor'?['v','可臨停（臨停位）','#00a05a']:['b','可臨停（兩用位）','#7fd1a8'];if(curLease(s.id)||s.use==='monthly')return['m','月租位','#0a5cff'];return['x','不可臨停（維修、預留或有車）','#b8bec6']}
   default:return[s.status,ST[s.status][0],ST[s.status][1]]}}
 // wheel stop at the back, a chevron at the open front where the car drives in
 function dirMarks(s,layer,col='#101418'){const P=(x,y)=>{const f=fromLocal(x,y,s.angle);return off(s.lat,s.lng,f.E,f.N)},hw=s.w/2,hh=s.h/2,wb=Math.min(.55,s.h*.11),c=Math.min(.85,s.h*.17);
@@ -1132,7 +1134,7 @@ const PLAN_HINT={poly:'逐點點擊圈出範圍（邊界即圍牆）· 按 Enter
 function startPlan(){setEdit(true,true);openDlg('自動規劃車位',`<p style="margin:0">三步：圈出範圍（邊界當作圍牆）→ 在牆上點出入口、按需要畫禁區 → 計算。系統會用模擬退火試不同方向、通道和橫向通道位置，給你幾個方案比較。</p>
   <label class="row" style="font-size:15px"><input type="radio" name="kind" value="poly" checked style="width:auto">畫多邊形：逐點點擊範圍的轉角</label>
   <label class="row" style="font-size:15px"><input type="radio" name="kind" value="rect" style="width:auto">畫矩形：點一條邊的兩端，再點對邊</label>
-  <label class="row" style="font-size:15px"><input type="radio" name="kind" value="osm" style="width:auto">點選地圖上的 OSM 停車場（自動讀取範圍，需連網）</label>`,
+  <label class="row" style="font-size:15px"><input type="radio" name="kind" value="osm" style="width:auto">點選地圖上的 OSM 停車場（自動讀取範圍，需連線）</label>`,
   fd=>{clearPlan();plan={kind:fd.kind,pts:[],ents:[],obs:[],cur:[],sub:'bound',sols:[],pick:0};HINTS.plan=PLAN_HINT[fd.kind];select(null);setMode('plan')},'開始')}
 const pstyle={color:'#e6261f',weight:2,dashArray:'6 4',fillOpacity:.04,interactive:false};
 function drawPlan(cur){if(!plan)return;if(!planLayer)planLayer=L.layerGroup().addTo(map);planLayer.clearLayers();
@@ -1336,7 +1338,7 @@ function renderPanel(){syncSel();const ae=document.activeElement;let fk=null;
 function quick(s){const due=owed(b=>b.spaceId===s.id),m=s.status==='maint';
   return `<div class="quick">${s.since?'<button class="pri" data-act="checkout">離場結算</button>':`<button class="pri" data-act="checkin" ${m?'disabled title="維修中"':''}>車輛進場</button>`}${!s.tenantId&&s.use!=='visitor'?`<button data-act="rent" ${m?'disabled':''}>出租給…</button>`:''}${due?`<button data-act="tabBill">收款（${money(due)}）</button>`:''}</div>`}
 function pView(s){const t=tenOf(s.tenantId),k=billIx[s.id],due=k?k.od+k.un:0,exp=s.end&&s.end<today()?'（已過期）':s.end&&s.end<=addDays(today(),30)?'（30 日內到期）':'';
-  const rows=[['用途',ST[s.status][0]],['租用方式',USE[s.use]||'兩用'],['類型',tyL(s.type)],['尺寸',`${s.w} × ${s.h} 米`],['區域',s.zone+' 區'],['車輛',s.since?`${s.plate}，已停 ${durTxt(Date.now()-new Date(s.since))}`:'沒有'],
+  const rows=[['狀態',ST[s.status][0]],['租用方式',USE[s.use]||'兩用位'],['類型',tyL(s.type)],['尺寸',`${s.w} × ${s.h} 米`],['區域',s.zone+' 區'],['車輛',s.since?`${s.plate}，已停 ${durTxt(Date.now()-new Date(s.since))}`:'沒有'],
     ['租戶',t?t.name:'—'],['合約',t&&s.plan?`${PLANS[s.plan]} ${money(s.rate)}${s.end?'，至 '+s.end+exp:''}`:'—'],['未付',due?money(due)+(k.od?`（逾期 ${money(k.od)}）`:''):'—']];
   return `${quick(s)}<div class="kv">${rows.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>${s.notes?`<div class="box"><b>備註</b><div>${esc(s.notes)}</div></div>`:''}
   <button class="ghost linkish" data-act="editMode">要移動車位、改尺寸或方向？切換到編輯模式（E）</button>`}
@@ -1347,11 +1349,11 @@ function pGroupView(list){const st={};list.forEach(s=>st[s.status]=(st[s.status]
   <div class="chips">${[...list].sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true})).map(chip).join('')}</div>
   <button class="ghost linkish" data-act="editMode">要整組移動、對齊或改屬性？切換到編輯模式（E）</button></div>`}
 function pInfo(s){const ws=[sizeWarn(s)],ov=overlapsOf(s);if(ov.length)ws.push('與 '+ov.map(o=>o.code).join('、')+' 重疊');const warn=ws.filter(Boolean).map(t=>`<div class="warnbox">${esc(t)}</div>`).join('');
-  return `${warn}<div class="g2">${pf('編號','code',s.code)}${pf('區域／樓層','zone',s.zone)}${ps('類型','type',s.type,typeOpts())}${ps('租用方式','use',s.use||'both',Object.entries(USE))}${ps('用途','status',s.status,Object.entries(ST).map(([k,v])=>[k,v[0]]))}${pf('闊度（米）','w',s.w,'number','step="0.1" min="0.5" max="15"')}${pf('長度（米）','h',s.h,'number','step="0.1" min="0.5" max="20"')}</div>
+  return `${warn}<div class="g2">${pf('編號','code',s.code)}${pf('區域／樓層','zone',s.zone)}${ps('類型','type',s.type,typeOpts())}${ps('租用方式','use',s.use||'both',Object.entries(USE))}${ps('狀態','status',s.status,Object.entries(ST).map(([k,v])=>[k,v[0]]))}${pf('闊度（米）','w',s.w,'number','step="0.1" min="0.5" max="15"')}${pf('長度（米）','h',s.h,'number','step="0.1" min="0.5" max="20"')}</div>
   <div class="g2">${pf('角度（度）','angle',s.angle,'number','step="0.5"')}<label class="f">粗調角度<input type="range" min="-180" max="180" step="0.5" data-f="angle" value="${s.angle}" style="padding:0;border:0"></label></div>
   ${nudgeHTML()}
   <label class="f">備註<textarea data-f="notes" rows="3">${esc(s.notes)}</textarea></label>
-  <div class="muted">車頭方向：地圖上「∨」箭咀一邊是車頭（入車位置），粗線一邊是車尾擋輪位。</div>
+  <div class="muted">車頭方向：地圖上「∨」箭頭一邊是車頭（駛入方向），粗線一邊是車尾輪擋。</div>
   <div class="row"><button data-act="flip">掉頭（F）</button><button data-act="dupSel">複製一份</button><button data-act="center">在地圖置中</button><button data-act="moveCenter">搬到地圖中心</button><button class="danger" data-act="delSpace" style="margin-left:auto">刪除車位</button></div>
   <div class="muted">座標 ${s.lat.toFixed(6)}, ${s.lng.toFixed(6)}</div>`}
 function pRent(s){const t=tenOf(s.tenantId),fee=feeOf(s);
@@ -1363,7 +1365,7 @@ function pRent(s){const t=tenOf(s.tenantId),fee=feeOf(s);
     <div class="kv"><div><span>期間</span><b>${esc(L.start)} 至 ${esc(L.end||'不定期')}</b></div><div><span>繳費</span><b>${CYC[L.cycle]||'每月'}，${L.dueDay} 號到期</b></div>${L.charges.filter(c=>!c.to||c.to>=today()).map(c=>`<div><span>${esc(c.item)}</span><b>${money(c.amount)} / 月${c.from>today()?'（'+esc(c.from)+' 起）':''}</b></div>`).join('')}
     <div><span>${rg().dep}結餘</span><b>${money(depBal(L))}</b></div><div><span>未付</span><b style="color:${ldue?'var(--red)':'inherit'}">${money(ldue)}</b></div></div>${exp}
     ${L.noticeOn?`<div class="warnbox">已通知退租，${esc(L.end)} 後完結</div>`:''}<div class="row"><button data-act="leaseView" data-id="${L.id}">合約詳情及帳單</button>${ldue?`<button class="pri" data-act="recv" data-id="${L.tenantId}">收款</button>`:''}${L.noticeOn?'':'<button class="danger" data-act="endLease" style="margin-left:auto">退租</button>'}</div>${L.end&&!N&&!L.next?`<button data-act="rent">預約下一位租戶（${esc(addDays(L.end,1))} 起）</button>`:''}</div>`
-    :`<div class="box"><h4>租戶及合約</h4><div class="muted">${s.status==='maint'?'維修中的車位不能出租。':'這個車位未出租。'}</div>${N?'':s.use==='visitor'?'<div class="muted">這是臨停位。要出租，先在「車位屬性」把租用方式改為月租位或兩用。</div>':`<button class="pri" data-act="rent" ${s.status==='maint'?'disabled':''}>出租給…</button>`}</div>`;
+    :`<div class="box"><h4>租戶及合約</h4><div class="muted">${s.status==='maint'?'維修中的車位不能出租。':'這個車位未出租。'}</div>${N?'':s.use==='visitor'?'<div class="muted">這是臨停位。要出租，先在「車位屬性」把租用方式改為月租位或兩用位。</div>':`<button class="pri" data-act="rent" ${s.status==='maint'?'disabled':''}>出租給…</button>`}</div>`;
   const up=N?`<div class="box"><h4>已預約 ${esc(N.no)}</h4><div>${esc(tenOf(N.tenantId)?.name||'')} · ${esc(N.start)} 起${N.end?' 至 '+esc(N.end):''}</div><button data-act="leaseView" data-id="${N.id}">合約詳情</button></div>`:'';
   const hist=past.length?`<div class="f">過往合約${past.map(l=>`<a class="lk" data-act="leaseView" data-id="${l.id}">${esc(l.no)} · ${esc(tenOf(l.tenantId)?.name||'')} · ${esc(l.start)} 至 ${esc(l.end||'')} · ${leaseStat(l)[0]}</a>`).join('')}</div>`:'';
   return occ+lease+up+hist}
@@ -1405,7 +1407,7 @@ function overview(){const cnt={};Object.keys(DS).forEach(k=>cnt[k]=0);S.spaces.f
   :`<div class="box"><h4>還沒有車位</h4><div>先用地圖上方的地址欄找到你的停車場，再選一種方法畫車位：</div><div class="quick"><button class="pri" data-act="plan">自動規劃</button><button data-act="batch">批量</button><button data-mode="add">新增</button></div></div>`}
   <button class="ghost linkish" data-act="help">鍵盤快捷鍵（按 ?）</button></div>`}
 side.addEventListener('input',e=>{if(e.target.dataset.f!=='angle'||!sel)return;const v=parseFloat(e.target.value);if(isNaN(v))return;const s=spaceOf(sel);if(!pend)pend=JSON.stringify(S);s.angle=normA(v);$$('[data-f=angle]').forEach(x=>{if(x!==e.target)x.value=s.angle});updShape(s);posHandles()});
-const LB={code:'改編號',zone:'改區域',type:'改類型',status:'改用途',w:'改闊度',h:'改長度',notes:'改備註',plan:'改收費方式',rate:'改租金',deposit:'改按金',start:'改起租日',end:'改完約日'};
+const LB={code:'改編號',zone:'改區域',type:'改類型',status:'改狀態',w:'改闊度',h:'改長度',notes:'改備註',plan:'改收費方式',rate:'改租金',deposit:'改按金',start:'改起租日',end:'改完約日'};
 side.addEventListener('change',e=>{const el=e.target;
   if(el.dataset.hide){el.checked?hidden.delete(el.dataset.hide):hidden.add(el.dataset.hide);renderMap();return}
   const f=el.dataset.f;if(!f||!sel)return;const s=spaceOf(sel);if(!s)return;
@@ -1416,7 +1418,7 @@ side.addEventListener('change',e=>{const el=e.target;
   if(f==='code'&&S.spaces.some(x=>x.id!==s.id&&x.code===v))toast('注意：編號 '+v+' 已被其他車位使用');
   const lease=['rate','plan','start','end','deposit'].includes(f);
   // commit after the browser has moved focus, so Tab lands on the next field
-  setTimeout(()=>commit(()=>{const old=s[f];s[f]=v;if(f==='use')log(s.id,`租用方式：${USE[old]||'—'} → ${USE[v]}`);if(f==='status')log(s.id,`用途：${ST[old][0]} → ${ST[v][0]}`);if(lease)log(s.id,`合約${(LB[f]||'').slice(1)}：${old===''?'—':old} → ${v===''?'—':v}`)},null,{label:(LB[f]||'修改車位')+' '+s.code,fin:lease}),0)});
+  setTimeout(()=>commit(()=>{const old=s[f];s[f]=v;if(f==='use')log(s.id,`租用方式：${USE[old]||'—'} → ${USE[v]}`);if(f==='status')log(s.id,`狀態：${ST[old][0]} → ${ST[v][0]}`);if(lease)log(s.id,`合約${(LB[f]||'').slice(1)}：${old===''?'—':old} → ${v===''?'—':v}`)},null,{label:(LB[f]||'修改車位')+' '+s.code,fin:lease}),0)});
 
 /* ---------- views ---------- */
 const leaseNeedBill_unused=ym=>S.spaces.filter(s=>s.tenantId&&s.plan==='monthly'&&+s.rate>0&&(!s.start||s.start<ymAdd(ym,1)+'-01')&&(!s.end||s.end>=ym+'-01')&&!S.bills.some(b=>b.spaceId===s.id&&b.period===ym&&!b.void));
@@ -1437,7 +1439,7 @@ function renderDash(){const sp=S.spaces,tot=sp.length,c={};Object.keys(ST).forEa
   <button class="kpi" data-act="kpiGo" data-k="expiring"><div class="l">30 日內到期合約</div><div class="big">${exp.length}</div><div class="muted">租戶 ${S.tenants.filter(t=>!t.archived).length} 位</div></button></div>
   <div class="cols"><div class="card" id="insCard"><h3>在場車輛</h3>${ins.map(s=>`<div class="li"><span data-act="goto" data-id="${s.id}"><b>${esc(s.plate)}</b> · ${esc(s.code)}<br><span class="muted">${dtTxt(s.since)} 進場 · 已停 ${durTxt(Date.now()-new Date(s.since))}</span></span><button data-act="qOut" data-id="${s.id}">離場</button></div>`).join('')||'<div class="muted">沒有車輛在場</div>'}</div>
   <div class="card"><h3>逾期欠款（按租戶）</h3>${Object.entries(byT).sort((a,b)=>b[1].a-a[1].a).map(([n,v])=>`<div class="li" data-act="odTen" data-n="${esc(n)}"><span>${esc(n)}<br><span class="muted">${v.n} 張 · 最長逾期 ${v.max} 日</span></span><b style="color:var(--red);white-space:nowrap">${money(v.a)}</b></div>`).join('')||'<div class="muted">沒有逾期帳單</div>'}</div>
-  <div class="card"><h3>車位用途</h3>${Object.entries(ST).map(([k,[t,col]])=>`<div class="hb"><span>${t}</span><span class="t"><i style="width:${tot?c[k]/tot*100:0}%;background:${col}"></i></span><b>${c[k]}</b></div>`).join('')}<div class="hb"><span>有車在場</span><span class="t"><i style="width:${tot?ins.length/tot*100:0}%;background:${DS.occ[1]}"></i></span><b>${ins.length}</b></div></div>
+  <div class="card"><h3>車位狀態</h3>${Object.entries(ST).map(([k,[t,col]])=>`<div class="hb"><span>${t}</span><span class="t"><i style="width:${tot?c[k]/tot*100:0}%;background:${col}"></i></span><b>${c[k]}</b></div>`).join('')}<div class="hb"><span>有車在場</span><span class="t"><i style="width:${tot?ins.length/tot*100:0}%;background:${DS.occ[1]}"></i></span><b>${ins.length}</b></div></div>
   <div class="card"><h3>近 6 個月實收</h3><div class="vb">${months.map((m,i)=>`<div><span>${rev[i]?kMoney(rev[i]):''}</span><i style="height:${rev[i]/mx*100}%"></i>${+m.slice(5)}月</div>`).join('')}</div></div>
   <div class="card"><h3>即將到期／已過期合約</h3>${exp.map(s=>`<div class="li" data-act="goto" data-id="${s.id}" data-tab="rent"><span>${esc(s.code)} · ${esc(tenOf(s.tenantId)?.name)}</span><b style="white-space:nowrap;color:${s.end<today()?'var(--red)':'inherit'}">${esc(s.end)}</b></div>`).join('')||'<div class="muted">沒有</div>'}</div>
   <div class="card"><h3>最近活動</h3>${recent.map(l=>`<div class="li" data-act="goto" data-id="${l.spaceId}"><span><b>${esc(spaceOf(l.spaceId)?.code||'—')}</b> ${esc(l.text)}</span><span class="muted" style="white-space:nowrap">${dtTxt(l.t)}</span></div>`).join('')||'<div class="muted">暫無</div>'}</div></div>`}
@@ -1529,7 +1531,7 @@ function renderSettings(){const d=S.settings,lb=d.lastBackup;
   $('#sets').innerHTML=`<h1>設定</h1><div class="muted">所有資料只儲存在這部電腦的這個瀏覽器內。請定期下載備份。</div>
   <div class="cols" style="margin-top:22px"><div class="card"><h3>停車場及公司資料</h3><div class="g2">${pf('停車場名稱','name',d.name)}${ps('地區','region',d.region,Object.entries(REG).map(([k,v])=>[k,v.label]))}${pf('公司名稱（收據抬頭）','company',d.company)}${pf('電話','phone',d.phone)}</div>${pf('地址','address',d.address)}${pf('付款方法（印在繳費通知上）','payInfo',d.payInfo,'text',`placeholder="例如：${esc(rg().payEg)}"`)}
     <div class="row" style="margin-top:12px"><button data-act="setCenter">以目前地圖位置作預設中心</button></div></div>
-  <div class="card"><h3>租金及收費</h3><div class="g2">${pf('貨幣符號','currency',d.currency)}${pf('月租繳費日（每月第幾日）','dueDay',d.dueDay,'number','min="1" max="28"')}${pf('預設月租','monthly',d.monthly,'number','min="0"')}${pf('預設日租','daily',d.daily,'number','min="0"')}${pf('時租（每小時）','hourly',d.hourly,'number','min="0"')}${ps('計費單位','unit',d.unit,[[15,'每 15 分鐘'],[30,'每 30 分鐘'],[60,'每小時']])}${pf('免費寬限（分鐘）','grace',d.grace,'number','min="0"')}${pf('每日收費上限（0 為不設）','cap',d.cap,'number','min="0"')}</div></div>
+  <div class="card"><h3>租金及收費</h3><div class="g2">${pf('貨幣符號','currency',d.currency)}${pf('月租繳費日（每月第幾日）','dueDay',d.dueDay,'number','min="1" max="28"')}${pf('預設月租','monthly',d.monthly,'number','min="0"')}${pf('預設日租','daily',d.daily,'number','min="0"')}${pf('時租（每小時）','hourly',d.hourly,'number','min="0"')}${ps('計費單位','unit',d.unit,[[15,'每 15 分鐘'],[30,'每 30 分鐘'],[60,'每小時']])}${pf('免費時間（分鐘）','grace',d.grace,'number','min="0"')}${pf('每日收費上限（0 為不設）','cap',d.cap,'number','min="0"')}</div></div>
   <div class="card"><h3>合約帳單</h3><div class="g2">${ps('自動開單','autoBill',d.autoBill===false?'0':'1',[['1','開啟：按合約自動開單'],['0','關閉：只在按「補開」時開單']])}${pf('提前幾日開下一期','issueAhead',d.issueAhead||0,'number','min="0" max="60"')}${ps('合約過了完約日而未續約／退租','onExpire',d.onExpire||'roll',[['roll','自動轉為不定期，照舊收費'],['end','自動完結，停止收費']])}</div><p class="muted">開啟後，每次打開系統都會按每份合約補開到本期為止的帳單；月中起租或退租按日計算。新合約的繳費日預設用上面的「月租繳費日」。</p></div>
   <div class="card"><h3>遲交費</h3><div class="g2">${ps('遲交費','late',d.late?'1':'0',[['0','關閉'],['1','開啟：逾期自動開遲交費帳單']])}${pf('遲交費金額','lateAmt',d.lateAmt,'number','min="0" step="0.01"')}${pf('寬限日數（到期日後）','lateGrace',d.lateGrace,'number','min="0" max="60"')}</div><p class="muted">合約帳單過了到期日加寬限日數，先用預收沖銷後仍未付清，系統自動開一張「遲交費」雜項帳單；每張帳單只收一次，不收可以作廢。只對開啟之後才超過寬限期的帳單收${d.late&&d.lateOn?`（${esc(d.lateOn)} 開啟）`:''}。</p></div>
   <div class="card"><h3>車位預設尺寸</h3><div class="g2">${pf('闊度（米）','w',d.w,'number','step="0.1"')}${pf('長度（米）','h',d.h,'number','step="0.1"')}</div></div>
@@ -1585,9 +1587,9 @@ const acts0={
   gApply:()=>{const w=parseFloat($('#gW').value),hh=parseFloat($('#gH').value),z=$('#gZ').value.trim(),t=$('#gT').value,st=$('#gS').value,u=$('#gU').value;let skip=0;const noUse=[];
     commit(()=>ids().forEach(id=>{const s=spaceOf(id);if(w>0)s.w=Math.min(15,w);if(hh>0)s.h=Math.min(20,hh);if(z)s.zone=z;if(t)s.type=t;
       if(u&&u!==s.use){if(useBlocked(s,u))noUse.push(s.code);else{log(s.id,`租用方式：${USE[s.use]||'—'} → ${USE[u]}`);s.use=u}}
-      if(st&&st!==s.status){if((s.tenantId&&st==='vacant')||(!s.tenantId&&st==='rented')){skip++;return}log(s.id,`用途：${ST[s.status][0]} → ${ST[st][0]}`);s.status=st}}),null,{label:'批次修改車位'});
+      if(st&&st!==s.status){if((s.tenantId&&st==='vacant')||(!s.tenantId&&st==='rented')){skip++;return}log(s.id,`狀態：${ST[s.status][0]} → ${ST[st][0]}`);s.status=st}}),null,{label:'批次修改車位'});
     // the message is built after commit, because the skip counts are only known once fn has run
-    toast('已套用'+(skip?`（${skip} 個車位的用途要經出租／退租更改，已略過）`:'')+(noUse.length?`（${noUse.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join('、')} 有合約，不能改為臨停位，已略過）`:''),{undo:true})},
+    toast('已套用'+(skip?`（${skip} 個車位的狀態要經出租／退租更改，已略過）`:'')+(noUse.length?`（${noUse.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join('、')} 有合約，不能改為臨停位，已略過）`:''),{undo:true})},
   gTight:()=>{const o=ordered(true),p=spaceOf(sel),f0=o[0];commit(()=>{let x=f0.x;o.forEach((q,i)=>{if(i)x+=(o[i-1].s.w+q.s.w)/2+ +ED.gap;const f=fromLocal(x,f0.y,p.angle),[la,ln]=off(p.lat,p.lng,f.E,f.N);q.s.lat=la;q.s.lng=ln;q.s.angle=p.angle})},'已緊貼排列')},
   gSpread:()=>{const o=ordered(true);if(o.length<3)return toast('至少選取 3 個車位');const a=o[0].s,b=o[o.length-1].s,p=spaceOf(sel);commit(()=>o.forEach((q,i)=>{const t=i/(o.length-1);q.s.lat=a.lat+(b.lat-a.lat)*t;q.s.lng=a.lng+(b.lng-a.lng)*t;q.s.angle=p.angle}),'已平均分佈')},
   gRenum:()=>{const pre=$('#gPre').value.trim()||'A',st=parseInt($('#gNo').value)||1,o=ordered(false),set=new Set(o.map(q=>q.s.id));const codes=o.map((q,i)=>pre+'-'+p2(st+i));const clash=codes.filter(c=>S.spaces.some(s=>!set.has(s.id)&&s.code===c));commit(()=>o.forEach((q,i)=>{q.s.code=codes[i];q.s.zone=pre}),clash.length?'已重新編號。注意以下編號與其他車位重複：'+clash.slice(0,5).join('、'):'已重新編號 '+codes.length+' 個車位')},
@@ -1613,12 +1615,12 @@ const acts0={
   editBill:el=>billDlg(el.dataset.id),pay:el=>payDlg(el.dataset.id),rcpt:el=>rcptDlg(el.dataset.id),voidBill:el=>voidDlg(el.dataset.id),
   addLog:()=>{const t=$('#logTxt').value.trim();if(!t)return;commit(()=>log(sel,t),'已加入紀錄')},
   genNow:()=>{let r;commit(()=>{r=issueBills()},null,{label:'補開帳單',fin:true});toast(r.n?`已補開 ${r.n} 張帳單${crTxt(r.used)}`:'沒有缺漏的帳單',{undo:!!r.n})},
-  bulkPay:()=>{const l=[...bsel].map(id=>S.bills.find(b=>b.id===id)).filter(b=>b&&dueOf(b)>0);if(!l.length)return toast('選取的帳單都已付清或作廢');const tids=[...new Set(l.map(b=>b.tenantId))];if(tids.length===1&&tids[0])return recvDlg(tids[0],l.map(b=>b.id));const tot=sumDue(l);
+  bulkPay:()=>{const l=[...bsel].map(id=>S.bills.find(b=>b.id===id)).filter(b=>b&&dueOf(b)>0);if(!l.length)return toast('選取的帳單都已繳清或作廢');const tids=[...new Set(l.map(b=>b.tenantId))];if(tids.length===1&&tids[0])return recvDlg(tids[0],l.map(b=>b.id));const tot=sumDue(l);
     openDlg(`批量收款（${l.length} 張，${tids.length} 位付款人）`,`<div class="box"><div class="big">${money(tot)}</div><div class="muted">每位付款人各記一筆收款、各有一張收據。</div></div><div class="g2">${fi('收款日期','date',today(),'date','required')}${fs('付款方式','method',defMethod(),methodOpts())}</div>`,
       fd=>commit(()=>{tids.forEach(t=>{const bs=l.filter(b=>b.tenantId===t);payBills({tenantId:t,tenantName:bs[0].tenantName,amount:sumDue(bs),date:fd.date,method:fd.method,alloc:bs.map(b=>({billId:b.id,amount:dueOf(b)}))})});bsel.clear()},`已收款 ${l.length} 張，共 ${money(tot)}`,{fin:true}),'確認收款')},
   bulkPrint:()=>{const l=[...bsel].map(id=>S.bills.find(b=>b.id===id)).filter(b=>b&&!b.void);if(l.length)printBills(l)},
   bp:el=>{BP=el.dataset.p;renderBills()},ciGo:()=>checkInDlg(''),sOut:el=>checkOutDlg(el.dataset.id),sEdit:el=>sessDlg(el.dataset.id),sVoid:el=>sessVoidDlg(el.dataset.id),
-  csvSess:()=>dl('進出紀錄-'+today()+'.csv',csv([['紀錄','車牌','車位','租戶','進場','離場','收費方式','單價','應收','實收','原因','狀態','帳單','備註'],...S.sessions.map(x=>[x.no,x.plate,spaceOf(x.spaceId)?.code,tenOf(x.tenantId)?.name,dtTxt(x.in),x.out?dtTxt(x.out):'',x.plan==='free'?'月租戶':PLANS[x.plan],x.rate,x.fee,x.amount,x.reason,sessStat(x)[0],S.bills.find(b=>b.id===x.billId)?.no||'',x.notes])]),'text/csv'),lMove:el=>moveDlg(el.dataset.id),lVoid:el=>voidLeaseDlg(el.dataset.id),lSettle:el=>settleDlg(el.dataset.id),lUnend:el=>unendLease(el.dataset.id),newLease:()=>pickSpaceDlg(),refund:el=>refundDlg(el.dataset.id),
+  csvSess:()=>dl('進出紀錄-'+today()+'.csv',csv([['紀錄','車牌','車位','租戶','進場','離場','收費方式','單價','應收','實收','原因','狀態','帳單','備註'],...S.sessions.map(x=>[x.no,x.plate,spaceOf(x.spaceId)?.code,tenOf(x.tenantId)?.name,dtTxt(x.in),x.out?dtTxt(x.out):'',x.plan==='free'?'月租戶':PLANS[x.plan],x.rate,x.fee,x.amount,rsnL(x.reason),sessStat(x)[0],S.bills.find(b=>b.id===x.billId)?.no||'',x.notes])]),'text/csv'),lMove:el=>moveDlg(el.dataset.id),lVoid:el=>voidLeaseDlg(el.dataset.id),lSettle:el=>settleDlg(el.dataset.id),lUnend:el=>unendLease(el.dataset.id),newLease:()=>pickSpaceDlg(),refund:el=>refundDlg(el.dataset.id),
   leaseTodo:()=>{show('leases');$('#flS').value='todo';renderLeases()},leaseView:el=>leaseView(el.dataset.id),lEdit:el=>leaseEditDlg(el.dataset.id),lCharge:el=>chargeDlg(el.dataset.id),lFree:el=>freeDlg(el.dataset.id,el.dataset.f),lFreeDel:el=>freeDelDlg(el.dataset.id,el.dataset.f),lRenew:el=>renewDlg(el.dataset.id),lDep:el=>depDlg(el.dataset.id),lEnd:el=>endLeaseDlg(el.dataset.id),
   lGen:el=>{const L=leaseOf(el.dataset.id);let r;commit(()=>{r=issueBills([L])},null,{label:'補開帳單 '+L.no,fin:true});toast(r.n?`已補開 ${r.n} 張帳單${crTxt(r.used)}`:'沒有缺漏的帳單',{undo:!!r.n});if(dlg.open)setTimeout(()=>leaseView(L.id),0)},
   recv:el=>recvDlg(el.dataset.id||''),payRcpt:el=>payRcptDlg(el.dataset.id),depRcpt:el=>depRcptDlg(el.dataset.id,+el.dataset.i),payVoid:el=>payVoidDlg(el.dataset.id),mxCell:el=>billMenu(el.dataset.id),
@@ -1628,7 +1630,7 @@ const acts0={
   bulkClear:()=>{bsel.clear();renderBills()},
   addrGo:el=>goAddr(addrList[+el.dataset.i]),
   csvBills:()=>dl('帳單-'+today()+'.csv',csv([['單號','合約','車位','租戶','期間','項目','金額','已收','未付','到期日','狀態','繳清日','最後收據','備註','作廢'],...S.bills.map(b=>[b.no,leaseOf(b.leaseId)?.no||'',spaceOf(b.spaceId)?.code,bTen(b),b.period,b.desc,b.amount,b.paid,dueOf(b),b.due,BST[bStat(b)][0],b.paidOn,b.rcNo,b.notes,b.void])]),'text/csv'),
-  csvSpaces:()=>dl('車位-'+today()+'.csv',csv([['編號','區域','類型','用途','在場車牌','租戶','收費方式','租金',rg().dep,'起租','完約','緯度','經度','闊','長','角度','備註'],...S.spaces.map(s=>[s.code,s.zone,tyL(s.type),ST[s.status][0],s.plate,tenOf(s.tenantId)?.name,PLANS[s.plan],s.rate,s.deposit,s.start,s.end,s.lat,s.lng,s.w,s.h,s.angle,s.notes])]),'text/csv'),
+  csvSpaces:()=>dl('車位-'+today()+'.csv',csv([['編號','區域','類型','狀態','在場車牌','租戶','收費方式','租金',rg().dep,'起租','完約','緯度','經度','闊','長','角度','備註'],...S.spaces.map(s=>[s.code,s.zone,tyL(s.type),ST[s.status][0],s.plate,tenOf(s.tenantId)?.name,PLANS[s.plan],s.rate,s.deposit,s.start,s.end,s.lat,s.lng,s.w,s.h,s.angle,s.notes])]),'text/csv'),
   csvTenants:()=>dl('租戶-'+today()+'.csv',csv([['姓名','電話','電郵','公司',rg().idl,'車牌','地址','車位','封存','備註'],...S.tenants.map(t=>[t.name,t.phone,t.email,t.company,t.idNo,t.plates,t.address,S.spaces.filter(s=>s.tenantId===t.id).map(s=>s.code).join(' '),t.archived,t.notes])]),'text/csv'),
   exportJson:()=>{backupNow('');toast('已下載備份檔')},
   setCenter:()=>commit(()=>{const c=map.getCenter();S.settings.center=[c.lat,c.lng];S.settings.zoom=map.getZoom()},'已設定預設中心'),
