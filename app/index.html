@@ -685,7 +685,9 @@ function settleDlg(id){const L=leaseOf(id),t=tenOf(L.tenantId),due=sumDue(settle
       if(fd.refCr){const c=credit(L.tenantId);if(c>0)refund(L.tenantId,c,fd.date,fd.method,'合約 '+L.no+' 結算')}
       if(!needSettle(L))L.settled=fd.date;syncSpaces();if(spaceOf(L.spaceId))log(L.spaceId,`合約 ${L.no} 結算`)},'已結算 '+L.no,{fin:true});setTimeout(()=>leaseView(id),0)},'確認結算');
   const h=()=>{const g=n=>$(`#dlgB [name=${n}]`)?.checked;let d=due,c=cr,b=bal;if(g('useCr')){const u=Math.min(c,d);c-=u;d-=u}let off=0;if(g('offDep')){off=Math.min(b,d);b-=off;d-=off}
-    $('#stl').innerHTML=`結算後：未付 <b>${money(r2(d))}</b>${off?` · ${D}抵銷 ${money(r2(off))}`:''}${g('refDep')&&b>0?` · 退還${D} <b>${money(r2(b))}</b>`:''}${g('refCr')&&c>0?` · 退還預收 <b>${money(r2(c))}</b>`:''}${d>0?'<br>仍有欠款會保留追收。':''}`};onDlg('change',h);h()}
+    // one line per item, label left and amount right (.box stacks its children, so each line is its own row)
+    const R=(l,v)=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>${l}</span><b class="nw">${money(r2(v))}</b></div>`;
+    $('#stl').innerHTML=`<div>結算後</div>${R('未付',d)}${off?R(D+'抵銷',off):''}${g('refDep')&&b>0?R('退還'+D,b):''}${g('refCr')&&c>0?R('退還預收',c):''}${d>0?'<div class="muted">仍有欠款會保留追收。</div>':''}`};onDlg('change',h);h()}
 // use deposit to pay bills: a payment marked as from the deposit, plus a matching deposit deduction
 function depOffset(L,amt,ids,date,note){let left=r2(amt);const al=[];ids.map(i=>S.bills.find(b=>b.id===i)).filter(Boolean).forEach(b=>{const u=r2(Math.min(left,dueOf(b)));if(u>0){al.push({billId:b.id,amount:u});left=r2(left-u)}});
   const used=r2(amt-left);if(used>0){const p=payBills({tenantId:L.tenantId,amount:used,date,method:rg().dep+'抵銷',alloc:al,notes:'合約 '+L.no+' '+note});p.fromDep=true;
