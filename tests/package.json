@@ -1,5 +1,0 @@
-{
-  "private": true,
-  "description": "Local copy of Leaflet for the tests (same version the page loads from cdnjs)",
-  "devDependencies": { "leaflet": "1.9.4" }
-}

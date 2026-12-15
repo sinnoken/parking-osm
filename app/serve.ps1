@@ -1,9 +1,9 @@
 ﻿# serve.ps1 - 停車位管理系統的本機網頁伺服器
-# 用法：把此檔與 parking-osm.html 放在同一資料夾，右鍵「用 PowerShell 執行」，或雙擊 start.bat
-# 參數：.\serve.ps1 -Port 8000 -Page parking-osm.html -NoBrowser
+# 用法：把此檔與 index.html 放在同一資料夾，右鍵「用 PowerShell 執行」，或雙擊 start.bat
+# 參數：.\serve.ps1 -Port 8000 -Page index.html -NoBrowser
 param(
     [int]$Port = 8000,
-    [string]$Page = "parking-osm.html",
+    [string]$Page = "index.html",
     [switch]$NoBrowser
 )
 
