@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-HK">
+<html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -326,9 +326,11 @@ const isHidden=s=>hidden.has(s.status)||(!!s.since&&hidden.has('occ'));
 const BST={paid:['已付','#00a05a'],partial:['部分已付','#0891b2'],unpaid:['未付','#d99a00'],overdue:['逾期','#e6261f'],void:['已作廢','#7a8490']};
 const TYPES=['標準','電動車充電','傷殘人士','電單車','貨車／大型','訪客'];
 const PLANS={'':'—',monthly:'月租',daily:'日租',hourly:'時租'};
-const REG={HK:{label:'香港',cur:'HK$',methods:['現金','八達通','轉數快 FPS','信用卡','銀行轉賬','支票'],types:{},dep:'按金',idl:'身份證／商業登記號碼',size:null},
-  TW:{label:'台灣',cur:'NT$',methods:['現金','悠遊卡','一卡通','信用卡','銀行轉帳','LINE Pay'],types:{'電單車':'機車','傷殘人士':'身心障礙','貨車／大型':'貨車／大型車'},dep:'押金',idl:'身分證字號／統一編號',size:{'標準':[2.3,2.8,5.0,6.0]}}};
-const rg=()=>REG[(S&&S.settings.region)||'HK']||REG.HK;
+const REG={HK:{label:'香港',cur:'HK$',methods:['現金','八達通','轉數快 FPS','信用卡','銀行轉賬','支票'],types:{},dep:'按金',idl:'身份證／商業登記號碼',size:null,
+    center:[22.3193,114.1694],xy:'22.3229, 114.2137',addrEg:'九龍灣宏照道 33 號',payEg:'轉數快 FPS 識別碼 1234567'},
+  TW:{label:'台灣',cur:'NT$',methods:['現金','悠遊卡','一卡通','信用卡','銀行轉帳','LINE Pay'],types:{'電單車':'機車','傷殘人士':'身心障礙','貨車／大型':'貨車／大型車'},dep:'押金',idl:'身分證字號／統一編號',size:{'標準':[2.3,2.8,5.0,6.0]},
+    center:[25.033,121.5654],xy:'25.0375, 121.5637',addrEg:'臺北市信義區市府路 1 號',payEg:'銀行轉帳：範例銀行（代碼 000）帳號 1234-5678-9012'}};
+const rg=()=>REG[(S&&S.settings.region)||'TW']||REG.TW;
 const tyL=t=>rg().types[t]||t;
 const methods=()=>rg().methods;
 const TWW=[['闊度','寬度'],['完約日','到期日'],['完約','到期'],['泊車','停車'],['電郵','電子郵件'],['按金','押金'],['轉賬','轉帳'],['電單車','機車'],['傷殘人士','身心障礙'],['身份證','身分證']];
@@ -371,12 +373,15 @@ const nextNo=()=>{S.seq=(S.seq||1000)+1;return 'INV-'+S.seq};
 const log=(spaceId,text)=>S.logs.push({id:uid(),spaceId,t:new Date().toISOString(),text});
 function nextCode(zone){const re=new RegExp('^'+zone.replace(/[^\w]/g,'\\$&')+'-(\\d+)$');let m=0;S.spaces.forEach(s=>{const r=s.code.match(re);if(r)m=Math.max(m,+r[1])});return zone+'-'+p2(m+1)}
 function newSpace(lat,lng,o={}){const d=S.settings;return Object.assign({id:uid(),code:'',zone:'A',type:'標準',status:'vacant',lat,lng,w:+d.w,h:+d.h,angle:0,tenantId:'',plan:'',rate:'',deposit:'',start:'',end:'',plate:'',since:'',tplan:'',trate:'',sess:'',use:'both',notes:''},o)}
-const DEF={name:'我的停車場',currency:'HK$',dueDay:15,center:[22.3193,114.1694],zoom:17,w:2.5,h:5,monthly:3800,daily:220,hourly:28,grace:10,cap:0,unit:60,region:'HK',company:'',address:'',phone:'',payInfo:'',lastMethod:'',demo:false,lastBackup:'',autoBill:true,issueAhead:0,onExpire:'roll'};
+const DEF={name:'我的停車場',currency:'NT$',dueDay:15,center:REG.TW.center,zoom:17,w:2.5,h:5,monthly:3800,daily:220,hourly:28,grace:10,cap:0,unit:60,region:'TW',company:'',address:'',phone:'',payInfo:'',lastMethod:'',demo:false,lastBackup:'',autoBill:true,issueAhead:0,onExpire:'roll'};
 // validates and fills every field so imported or old data can never break the app
 function normalize(o){if(!o||typeof o!=='object'||!Array.isArray(o.spaces))throw new Error('檔案裡沒有車位資料');
   const num=(v,df)=>v!==''&&v!=null&&isFinite(+v)?+v:df;
-  const st=o.settings=Object.assign({},DEF,o.settings||{});['dueDay','w','h','monthly','daily','hourly','grace','cap','unit','zoom'].forEach(k=>st[k]=num(st[k],DEF[k]));
-  if(!Array.isArray(st.center)||!isFinite(st.center[0])||!isFinite(st.center[1]))st.center=DEF.center;if(!REG[st.region])st.region='HK';
+  const os=Object.assign({},o.settings);
+  // data saved before Taiwan became the default has no region: it was Hong Kong
+  if(os.region==null){os.region='HK';if(os.currency==null)os.currency=REG.HK.cur;if(os.center==null)os.center=REG.HK.center.slice()}
+  const st=o.settings=Object.assign({},DEF,os);['dueDay','w','h','monthly','daily','hourly','grace','cap','unit','zoom'].forEach(k=>st[k]=num(st[k],DEF[k]));
+  if(!REG[st.region])st.region='HK';if(!Array.isArray(st.center)||!isFinite(st.center[0])||!isFinite(st.center[1]))st.center=REG[st.region].center.slice();
   ['tenants','bills','logs','lanes'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[]});o.lanes=o.lanes.filter(l=>l&&Array.isArray(l.pts)&&l.pts.length>=3&&l.pts.every(p=>isFinite(p[0])&&isFinite(p[1])));
   o.tenants=o.tenants.filter(t=>t&&typeof t==='object').map(t=>{t.id=String(t.id||uid());t.name=String(t.name||'（未命名）');['phone','email','company','idNo','plates','address','notes','archived','created'].forEach(k=>t[k]=t[k]==null?'':String(t[k]));return t});
   const tids=new Set(o.tenants.map(t=>t.id));
@@ -405,27 +410,27 @@ function normalize(o){if(!o||typeof o!=='object'||!Array.isArray(o.spaces))throw
     else if(!s.since)s.sess=''});
   o.logs=o.logs.filter(l=>l&&l.t);o.seq=num(o.seq,1000);o.ver=VER;o.bills.forEach(b=>{if(!b.leaseId||b.periodStart||!b.period)return;const L=o.leases.find(l=>l.id===b.leaseId);if(!L)return;const ps=b.period+'-01';b.periodStart=L.start>ps?L.start:ps;if(!b.periodEnd)b.periodEnd=monthEnd(ymAdd(b.period,(+L.cycle||1)-1));b.cyc=b.cyc||+L.cycle||1});
   recalc(o);syncSpaces(o);return o}
-const EMPTY=()=>normalize({settings:{},spaces:[]});
+const EMPTY=()=>normalize({settings:{region:DEF.region},spaces:[]});
 
 function demo(){
-  const c=[22.32285,114.21365],t=today(),ym=curYM();
-  S=EMPTY();Object.assign(S.settings,{name:'海濱停車場（示範）',center:c,zoom:19,demo:true,company:'海濱物業管理有限公司',address:'九龍灣海濱道 1 號',phone:'2345 0000',payInfo:'轉數快 FPS 識別碼 1234567'});
+  const c=[25.02913,121.56549],t=today(),ym=curYM();
+  S=EMPTY();Object.assign(S.settings,{name:'松智停車場（示範）',center:c,zoom:19,demo:true,company:'松智物業管理股份有限公司',address:'臺北市信義區示範路 1 號',phone:'02-2345-0000',payInfo:REG.TW.payEg});
   for(let i=0;i<12;i++){const[a,b]=off(c[0],c[1],i<2?-15.4+i*3.6:(i-5.5)*2.6+0.6,5.5);S.spaces.push(newSpace(a,b,{code:'A-'+p2(i+1),zone:'A',type:i<2?'傷殘人士':i>9?'電動車充電':'標準',w:i<2?3.5:2.5,angle:180}))}
   for(let i=0;i<12;i++){const[a,b]=off(c[0],c[1],(i-5.5)*2.6,-5.5);S.spaces.push(newSpace(a,b,{code:'B-'+p2(i+1),zone:'B',type:i==11?'訪客':'標準'}))}
   for(let i=0;i<6;i++){const[a,b]=off(c[0],c[1],17.2+i*1.3,5.5);S.spaces.push(newSpace(a,b,{code:'M-'+p2(i+1),zone:'M',type:'電單車',w:1.2,h:2.4,angle:180}))}
-  const T=[['陳大文','9123 4567','taiman.chan@example.com','','KX 2318'],['李美玲','6234 8812','meiling.lee@example.com','','PL 88'],['黃志強','9811 2043','','','WC 5170'],['張家豪','5402 7731','kh.cheung@example.com','張氏建築工程','RM 4021'],['何嘉欣','6670 1189','','','JH 309'],['劉偉明','9055 3324','wm.lau@example.com','','TT 7766'],['林小慧','6120 9940','','','LS 1212'],['興業物流有限公司','2345 6789','ops@hingyip.example.com','興業物流有限公司','HY 1001, HY 1002']];
+  const T=[['陳志明','0912-345-678','chiming.chen@example.com','','ABC-1234'],['林美玲','0923-881-245','meiling.lin@example.com','','BCD-5678'],['黃建宏','0981-204-317','','','RAA-5170'],['張家豪','0954-027-731','kh.chang@example.com','張氏營造有限公司','BEN-4021'],['王怡君','0966-701-189','','','KLM-3092'],['李偉明','0905-533-246','wm.li@example.com','','TTA-7766, NFG-338'],['吳淑芬','0912-099-404','','','LSA-1212'],['興業物流股份有限公司','02-2345-6789','ops@hingyip.example.com','興業物流股份有限公司','KEA-1001, KEA-1002']];
   T.forEach(([name,phone,email,company,plates])=>S.tenants.push({id:uid(),name,phone,email,company,plates,idNo:'',address:'',notes:'',archived:'',created:addDays(t,-200)}));
   const asg=[['A-03',0,3800,-8,180],['A-04',1,3800,-5,20],['A-05',2,3800,-11,90],['A-06',3,3800,-3,270],['A-07',4,3800,-6,150],['A-08',5,3800,-14,60],['A-11',6,4500,-4,200],['B-02',7,3600,-9,240],['B-03',7,3600,-9,240],['M-01',5,900,-7,120]];
   asg.forEach(([code,ti,rate,mStart,endIn],k)=>{const s=S.spaces.find(x=>x.code===code),tn=S.tenants[ti];Object.assign(s,{tenantId:tn.id,plan:'monthly',rate,deposit:rate*2,start:ymAdd(ym,Math.max(mStart,-2))+'-01',end:addDays(t,endIn),status:'rented'});
-    for(let m=-2;m<=0;m++){const per=ymAdd(ym,m);const unpaid=(m===0&&k%3!==0)||(m===-1&&ti===4);S.bills.push({id:uid(),no:nextNo(),spaceId:s.id,tenantId:tn.id,tenantName:tn.name,period:per,desc:'月租 '+per,amount:rate,due:per+'-15',paidOn:unpaid?'':per+'-'+p2(3+k),method:unpaid?'':REG.HK.methods[k%6],notes:'',rcNo:unpaid?'':'RC-'+(++S.rseq),void:''})}
+    for(let m=-2;m<=0;m++){const per=ymAdd(ym,m);const unpaid=(m===0&&k%3!==0)||(m===-1&&ti===4);S.bills.push({id:uid(),no:nextNo(),spaceId:s.id,tenantId:tn.id,tenantName:tn.name,period:per,desc:'月租 '+per,amount:rate,due:per+'-15',paidOn:unpaid?'':per+'-'+p2(3+k),method:unpaid?'':REG.TW.methods[k%6],notes:'',rcNo:unpaid?'':'RC-'+(++S.rseq),void:''})}
     log(s.id,'出租給 '+tn.name)});
   const occ=(code,plate,hAgo,tplan)=>{const s=S.spaces.find(x=>x.code===code);s.plate=plate;s.since=new Date(Date.now()-hAgo*36e5).toISOString();if(tplan){s.tplan=tplan;s.trate=tplan==='hourly'?28:220}log(s.id,'車輛進場 '+plate)};
-  occ('A-03','KX 2318',9.2);occ('A-06','RM 4021',2.1);occ('B-02','HY 1001',5.5);occ('A-12','VX 8821',2.4,'hourly');occ('B-12','UK 4410',0.7,'hourly');occ('B-07','DN 652',26,'daily');
+  occ('A-03','ABC-1234',9.2);occ('A-06','BEN-4021',2.1);occ('B-02','KEA-1001',5.5);occ('A-12','RDN-8821',2.4,'hourly');occ('B-12','BKS-4410',0.7,'hourly');occ('B-07','AQX-0652',26,'daily');
   Object.assign(S.spaces.find(x=>x.code==='B-09'),{status:'maint',notes:'地面油漬清理，預計週五完成'});
-  Object.assign(S.spaces.find(x=>x.code==='B-10'),{status:'reserved',notes:'保留予管理處車輛'});
-  S.bills.push({id:uid(),no:nextNo(),spaceId:S.spaces.find(x=>x.code==='B-12').id,tenantId:'',tenantName:'',period:ym,desc:'停車費 SB 302 3小時',amount:84,due:t,paidOn:t,method:'八達通',notes:'',rcNo:'RC-'+(++S.rseq),void:''});
+  Object.assign(S.spaces.find(x=>x.code==='B-10'),{status:'reserved',notes:'保留給管理室車輛'});
+  S.bills.push({id:uid(),no:nextNo(),spaceId:S.spaces.find(x=>x.code==='B-12').id,tenantId:'',tenantName:'',period:ym,desc:'停車費 BHR-3020 3小時',amount:84,due:t,paidOn:t,method:'悠遊卡',notes:'',rcNo:'RC-'+(++S.rseq),void:''});
   S.spaces.forEach(s=>s.use=s.zone==='A'&&s.code!=='A-12'?'monthly':['B-11','B-12'].includes(s.code)?'visitor':'both');
-  {const b=S.bills[S.bills.length-1],o=new Date(Date.now()-36e5),i=new Date(o-3*36e5);S.sessions=[{id:uid(),no:'P-1',plate:'SB 302',spaceId:b.spaceId,tenantId:'',plan:'hourly',rate:28,in:i.toISOString(),out:o.toISOString(),fee:84,amount:84,reason:'',billId:b.id,void:'',notes:''}];S.pseq=1;Object.assign(b,{sessionId:S.sessions[0].id,plate:'SB 302',tenantName:'臨停 SB 302'})}
+  {const b=S.bills[S.bills.length-1],o=new Date(Date.now()-36e5),i=new Date(o-3*36e5);S.sessions=[{id:uid(),no:'P-1',plate:'BHR-3020',spaceId:b.spaceId,tenantId:'',plan:'hourly',rate:28,in:i.toISOString(),out:o.toISOString(),fee:84,amount:84,reason:'',billId:b.id,void:'',notes:''}];S.pseq=1;Object.assign(b,{sessionId:S.sessions[0].id,plate:'BHR-3020',tenantName:'臨停 BHR-3020'})}
   delete S.leases;delete S.pays;S=normalize(S)}
 
 function load(){let r=null;try{r=localStorage.getItem(KEY)}catch(e){}
@@ -1251,7 +1256,7 @@ const addrRes=$('#addrRes');let addrList=[];
 function goAddr(x){addrRes.style.display='none';map.setView([+x.lat,+x.lon],19);toast('已移到：'+String(x.display_name).slice(0,80))}
 $('#addr').addEventListener('keydown',async e=>{if(e.key==='Escape'){addrRes.style.display='none';return}if(e.key!=='Enter'||!e.target.value.trim())return;e.preventDefault();
   addrRes.innerHTML='<a>搜尋中…</a>';addrRes.style.display='block';
-  try{addrList=await geocode(e.target.value);if(!addrList.length){addrRes.innerHTML='<a>找不到這個地址。可改用英文地址，或直接貼上座標（例如 22.3229, 114.2137）</a>';return}
+  try{addrList=await geocode(e.target.value);if(!addrList.length){addrRes.innerHTML='<a>找不到這個地址。可改用英文地址，或直接貼上座標（例如 '+rg().xy+'）</a>';return}
     if(addrList.length===1)return goAddr(addrList[0]);addrRes.innerHTML=addrList.map((x,i)=>`<a data-act="addrGo" data-i="${i}">${esc(x.display_name)}</a>`).join('')}
   catch(err){addrRes.innerHTML='<a>地址搜尋失敗，請檢查網絡；也可以直接貼上座標</a>'}});
 
@@ -1458,7 +1463,7 @@ $('#tblBills').addEventListener('change',e=>{const el=e.target;if(el.id==='bAll'
 
 function renderSettings(){const d=S.settings,lb=d.lastBackup;
   $('#sets').innerHTML=`<h1>設定</h1><div class="muted">所有資料只儲存在這部電腦的這個瀏覽器內。請定期下載備份。</div>
-  <div class="cols" style="margin-top:22px"><div class="card"><h3>停車場及公司資料</h3><div class="g2">${pf('停車場名稱','name',d.name)}${ps('地區','region',d.region,Object.entries(REG).map(([k,v])=>[k,v.label]))}${pf('公司名稱（收據抬頭）','company',d.company)}${pf('電話','phone',d.phone)}</div>${pf('地址','address',d.address)}${pf('付款方法（印在繳費通知上）','payInfo',d.payInfo,'text','placeholder="例如：轉數快 FPS 識別碼 1234567"')}
+  <div class="cols" style="margin-top:22px"><div class="card"><h3>停車場及公司資料</h3><div class="g2">${pf('停車場名稱','name',d.name)}${ps('地區','region',d.region,Object.entries(REG).map(([k,v])=>[k,v.label]))}${pf('公司名稱（收據抬頭）','company',d.company)}${pf('電話','phone',d.phone)}</div>${pf('地址','address',d.address)}${pf('付款方法（印在繳費通知上）','payInfo',d.payInfo,'text',`placeholder="例如：${esc(rg().payEg)}"`)}
     <div class="row" style="margin-top:12px"><button data-act="setCenter">以目前地圖位置作預設中心</button></div></div>
   <div class="card"><h3>租金及收費</h3><div class="g2">${pf('貨幣符號','currency',d.currency)}${pf('月租繳費日（每月第幾日）','dueDay',d.dueDay,'number','min="1" max="28"')}${pf('預設月租','monthly',d.monthly,'number','min="0"')}${pf('預設日租','daily',d.daily,'number','min="0"')}${pf('時租（每小時）','hourly',d.hourly,'number','min="0"')}${ps('計費單位','unit',d.unit,[[15,'每 15 分鐘'],[30,'每 30 分鐘'],[60,'每小時']])}${pf('免費寬限（分鐘）','grace',d.grace,'number','min="0"')}${pf('每日收費上限（0 為不設）','cap',d.cap,'number','min="0"')}</div></div>
   <div class="card"><h3>合約帳單</h3><div class="g2">${ps('自動開單','autoBill',d.autoBill===false?'0':'1',[['1','開啟：按合約自動開單'],['0','關閉：只在按「補開」時開單']])}${pf('提前幾日開下一期','issueAhead',d.issueAhead||0,'number','min="0" max="60"')}${ps('合約過了完約日而未續約／退租','onExpire',d.onExpire||'roll',[['roll','自動轉為不定期，照舊收費'],['end','自動完結，停止收費']])}</div><p class="muted">開啟後，每次打開系統都會按每份合約補開到本期為止的帳單；月中起租或退租按日計算。新合約的繳費日預設用上面的「月租繳費日」。</p></div>
@@ -1491,11 +1496,11 @@ const acts0={
   dlCorrupt:()=>dl('停車場原始資料-'+today()+'.json',loadErr,'application/json'),
   help:()=>openDlg('鍵盤快捷鍵',`<table class="keys">${HELP.map(([k,v])=>`<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join('')}</table>`,()=>{},'知道了',{nofocus:true}),
   multi:el=>{multi=!multi;$$('[data-act=multi]').forEach(b=>b.classList.toggle('on',multi));toast(multi?'多選模式：點擊車位加入或移除選取':'已關閉多選模式')},
-  startOwn:()=>openDlg('建立我的停車場',`${fi('停車場名稱 *','name',S.settings.demo?'':S.settings.name,'text','required')}${fs('地區','region',S.settings.region,Object.entries(REG).map(([k,v])=>[k,v.label]))}${fi('地址或座標（選填）','addr','','text','placeholder="例如：九龍灣宏照道 33 號，或 22.3229, 114.2137"')}<div class="muted">${S.settings.demo?'示範資料會被清除。':''}之後可以在「設定」修改。</div>`,
+  startOwn:()=>openDlg('建立我的停車場',`${fi('停車場名稱 *','name',S.settings.demo?'':S.settings.name,'text','required')}${fs('地區','region',S.settings.region,Object.entries(REG).map(([k,v])=>[k,v.label]))}${fi('地址或座標（選填）','addr','','text',`placeholder="例如：${rg().addrEg}，或 ${rg().xy}"`)}<div class="muted">${S.settings.demo?'示範資料會被清除。':''}之後可以在「設定」修改。</div>`,
     fd=>{const name=fd.name.trim();if(!name)return dlgErr('請填寫停車場名稱');const wasDemo=S.settings.demo;
       commit(()=>{if(wasDemo)S=EMPTY();Object.assign(S.settings,{name,region:fd.region,currency:REG[fd.region].cur,demo:false});msel.clear();sel=null},'已建立「'+name+'」');firstRun=false;if(!S.spaces.length)setEdit(true,true);
       if(fd.addr.trim())geocode(fd.addr).then(j=>{if(j&&j.length){map.setView([+j[0].lat,+j[0].lon],19);S.settings.center=[+j[0].lat,+j[0].lon];S.settings.zoom=19;persist();toast('已定位到：'+String(j[0].display_name).slice(0,60))}else{$('#addr').value=fd.addr;$('#addr').focus();toast('找不到這個地址，請在地圖上方的地址欄修改後按 Enter',{sticky:true})}}).catch(()=>{$('#addr').value=fd.addr;$('#addr').focus();toast('地址搜尋失敗，請檢查網絡；也可以在地址欄貼上座標',{sticky:true})});
-      else if(fd.region==='TW'){map.setView([25.033,121.5654],17);S.settings.center=[25.033,121.5654];S.settings.zoom=17;persist()}},'建立'),
+      else{const c=REG[fd.region].center;map.setView(c,17);S.settings.center=c.slice();S.settings.zoom=17;persist()}},'建立'),
   demoGo:()=>{dlg.close();commit(()=>{demo();msel.clear();sel=null},'已載入示範資料');setEdit(false,true);fitAll()},
   importJson:()=>$('#importFile').click(),plan:()=>startPlan(),close:()=>select(null),copy:copySel,cut:cutSel,
   moveCenter:()=>{const l=ids().map(spaceOf);if(!l.length||!guardZoom())return;const c=centroid(l);moveTo(map.getCenter(),l.map(s=>({s,v:enu(c,[s.lat,s.lng])})))},
