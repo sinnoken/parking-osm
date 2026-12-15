@@ -379,14 +379,14 @@ const nextNo=()=>{S.seq=(S.seq||1000)+1;return 'INV-'+S.seq};
 const log=(spaceId,text)=>S.logs.push({id:uid(),spaceId,t:new Date().toISOString(),text});
 function nextCode(zone){const re=new RegExp('^'+zone.replace(/[^\w]/g,'\\$&')+'-(\\d+)$');let m=0;S.spaces.forEach(s=>{const r=s.code.match(re);if(r)m=Math.max(m,+r[1])});return zone+'-'+p2(m+1)}
 function newSpace(lat,lng,o={}){const d=S.settings;return Object.assign({id:uid(),code:'',zone:'A',type:'標準',status:'vacant',lat,lng,w:+d.w,h:+d.h,angle:0,tenantId:'',plan:'',rate:'',deposit:'',start:'',end:'',plate:'',since:'',tplan:'',trate:'',sess:'',use:'both',notes:''},o)}
-const DEF={name:'我的停車場',currency:'NT$',dueDay:15,center:REG.TW.center,zoom:17,w:2.5,h:5,monthly:3800,daily:220,hourly:28,grace:10,cap:0,unit:60,region:'TW',company:'',address:'',phone:'',payInfo:'',lastMethod:'',demo:false,lastBackup:'',autoBill:true,issueAhead:0,onExpire:'roll'};
+const DEF={name:'我的停車場',currency:'NT$',dueDay:15,center:REG.TW.center,zoom:17,w:2.5,h:5,monthly:3800,daily:220,hourly:28,grace:10,cap:0,unit:60,region:'TW',company:'',address:'',phone:'',payInfo:'',lastMethod:'',demo:false,lastBackup:'',autoBill:true,issueAhead:0,onExpire:'roll',late:false,lateAmt:200,lateGrace:7,lateOn:''};
 // validates and fills every field so imported or old data can never break the app
 function normalize(o){if(!o||typeof o!=='object'||!Array.isArray(o.spaces))throw new Error('檔案裡沒有車位資料');
   const num=(v,df)=>v!==''&&v!=null&&isFinite(+v)?+v:df;
   const os=Object.assign({},o.settings);
   // data saved before Taiwan became the default has no region: it was Hong Kong
   if(os.region==null){os.region='HK';if(os.currency==null)os.currency=REG.HK.cur;if(os.center==null)os.center=REG.HK.center.slice()}
-  const st=o.settings=Object.assign({},DEF,os);['dueDay','w','h','monthly','daily','hourly','grace','cap','unit','zoom'].forEach(k=>st[k]=num(st[k],DEF[k]));
+  const st=o.settings=Object.assign({},DEF,os);['dueDay','w','h','monthly','daily','hourly','grace','cap','unit','zoom','lateAmt','lateGrace'].forEach(k=>st[k]=num(st[k],DEF[k]));st.late=st.late===true;st.lateOn=st.late?String(st.lateOn||today()):'';
   if(!REG[st.region])st.region='HK';if(!Array.isArray(st.center)||!isFinite(st.center[0])||!isFinite(st.center[1]))st.center=REG[st.region].center.slice();
   ['tenants','bills','logs','lanes'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[]});o.lanes=o.lanes.filter(l=>l&&Array.isArray(l.pts)&&l.pts.length>=3&&l.pts.every(p=>isFinite(p[0])&&isFinite(p[1])));
   o.tenants=o.tenants.filter(t=>t&&typeof t==='object').map(t=>{t.id=String(t.id||uid());t.name=String(t.name||'（未命名）');['phone','email','company','idNo','plates','address','notes','archived','created'].forEach(k=>t[k]=t[k]==null?'':String(t[k]));return t});
@@ -532,6 +532,15 @@ const issueLimit=()=>addDays(today(),+S.settings.issueAhead||0);
 function mkLeaseBill(L,p,lines){const t=tenOf(L.tenantId),c=+L.cycle||1,fa=L.start>p.ps?L.start:p.ps,fb=L.end&&L.end<p.pe?L.end:p.pe,part=p.a!==fa||p.b!==fb;
   return{id:uid(),no:nextNo(),leaseId:L.id,spaceId:L.spaceId,tenantId:L.tenantId,tenantName:t?t.name:'',period:p.key,periodStart:p.a,periodEnd:p.b,cyc:c,
   desc:(c>1?`${p.key} 起 ${c} 個月`:`${p.key} 租金`)+(part?`（${p.a.slice(5)} 至 ${p.b.slice(5)}）`:''),lines,amount:r2(lines.reduce((a,l)=>a+l.amount,0)),due:leaseDue(L,p),paid:0,paidOn:'',method:'',notes:'',rcNo:'',void:'',noReissue:false}}
+// late fees (設定): a lease bill still owing after credit, past due date + grace days, gets one 遲交費 bill.
+// It has no leaseId so it never counts as covering lease days; lateFor points at the bill it is for.
+// A reissued bill inherits its source's record through replaces, and a voided (waived) fee still counts as charged.
+function lateDone(b){const seen=new Set(),todo=[b];while(todo.length){const x=todo.pop();if(seen.has(x.id))continue;seen.add(x.id);(x.replaces||[]).forEach(no=>{const y=S.bills.find(z=>z.no===no);if(y)todo.push(y)})}
+  return S.bills.some(f=>f.lateFor&&seen.has(f.lateFor))}
+function lateFees(){const st=S.settings,r={n:0,used:0};if(!st.late||!(+st.lateAmt>0))return r;const t=today(),g=+st.lateGrace||0,on=st.lateOn||t;
+  S.bills.filter(b=>b.leaseId&&!b.void&&b.due&&addDays(b.due,g)<t&&addDays(b.due,g)>=on&&dueOf(b)>0&&!lateDone(b)).forEach(b=>{r.used=r2(r.used+applyCredit(b.tenantId,[b]));if(dueOf(b)<=.005)return;
+    const amt=r2(+st.lateAmt),desc=`遲交費（${b.no}）`;S.bills.push({id:uid(),no:nextNo(),leaseId:'',lateFor:b.id,spaceId:b.spaceId,tenantId:b.tenantId,tenantName:b.tenantName,period:curYM(),desc,lines:[{item:desc,amount:amt}],amount:amt,due:t,paid:0,paidOn:'',method:'',notes:'',rcNo:'',void:'',noReissue:false,periodEnd:''});r.n++;
+    if(b.spaceId)log(b.spaceId,`${b.no} 逾期未付，開立遲交費 ${money(amt)}`)});return r}
 // every day of the lease up to the issue date should be on exactly one bill: bill the days that are not
 function missingPeriods(L){const lim=issueLimit(),cov=covered(L),out=[];leasePeriods(L,lim).forEach(p=>gaps(p.a,p.b,cov).forEach(([a,b])=>{const q={...p,a,b};if(periodLines(L,q).length)out.push(q)}));return out}
 function genBills(list){let n=0;(list||S.leases).forEach(L=>{if(L.status==='void')return;missingPeriods(L).forEach(p=>{S.bills.push(mkLeaseBill(L,p,periodLines(L,p)));n++})});return n}
@@ -1501,8 +1510,8 @@ function renderLeases(){const st=$('#flS').value,q=($('#flQ').value||'').toLower
   $('#tblLeases').innerHTML=rows.length?`<table class="stack"><thead><tr><th>合約</th><th>車位</th><th>租戶</th><th>期間</th><th>繳費</th><th class="n">每月收費</th><th class="n">${rg().dep}結餘</th><th class="n">未付</th><th></th></tr></thead><tbody>${rows.map(L=>{const due=sumDue(S.bills.filter(b=>b.leaseId===L.id)),miss=L.status==='active'?missingPeriods(L).length:0,exp=expiring(L);
     return `<tr class="${L.status!=='active'?'arch':''}"><td class="nw"><b>${esc(L.no)}</b><br>${pill(leaseStat(L))}</td><td class="nw">${esc(spaceOf(L.spaceId)?.code||'—')}</td><td>${esc(tenOf(L.tenantId)?.name||'—')}</td><td class="nw">${esc(L.start)}<br><span class="${exp?'od':'muted'}">至 ${esc(L.end||'不定期')}</span></td><td>${CYC[L.cycle]||'每月'}<br><span class="muted">${L.dueDay} 號到期</span></td><td class="n">${money(monthlyNow(L))}</td><td class="n">${money(depBal(L))}</td><td class="n" style="color:${due?'var(--red)':'inherit'}">${due?money(due):'—'}${miss?`<br><span class="od">${miss} 期未開單</span>`:''}</td><td><div class="row"><button data-act="leaseView" data-id="${L.id}">詳情</button>${due?`<button data-act="recv" data-id="${L.tenantId}">收款</button>`:''}${needSettle(L)?`<button data-act="lSettle" data-id="${L.id}">結算</button>`:''}</div></td></tr>`}).join('')}</tbody></table>`
     :'<div class="empty">沒有合約。在地圖上點選車位，按「出租給…」建立第一份合約。</div>'}
-function autoBill(silent){if(loadErr)return 0;const snap=JSON.stringify(S),j=leaseJobs(),{n,used}=S.settings.autoBill===false?{n:0,used:0}:issueBills();if(!(j.ended+j.rolled+n))return 0;
-  pushUndo(snap,'自動處理合約',true);persist();if(!silent)renderAll();const msg=[n?`開立 ${n} 張帳單${crTxt(used)}`:'',j.ended?`${j.ended} 份合約到期完結`:'',j.rolled?`${j.rolled} 份到期合約轉為不定期`:''].filter(Boolean).join('，');
+function autoBill(silent){if(loadErr)return 0;const snap=JSON.stringify(S),j=leaseJobs(),lf=lateFees(),{n,used}=S.settings.autoBill===false?{n:0,used:0}:issueBills();if(!(j.ended+j.rolled+n+lf.n+lf.used))return 0;
+  pushUndo(snap,'自動處理合約',true);persist();if(!silent)renderAll();const msg=[n?`開立 ${n} 張帳單${crTxt(used)}`:'',lf.n?`開立 ${lf.n} 張遲交費帳單`:'',lf.used?`逾期帳單已用預收沖銷 ${money(lf.used)}`:'',j.ended?`${j.ended} 份合約到期完結`:'',j.rolled?`${j.rolled} 份到期合約轉為不定期`:''].filter(Boolean).join('，');
   setTimeout(()=>toast('合約自動處理：'+msg,{undo:true}),silent?900:100);return n}
 
 $('#tblBills').addEventListener('change',e=>{const el=e.target;if(el.id==='bAll'){$$('#tblBills [data-bid]').forEach(c=>{el.checked?bsel.add(c.dataset.bid):bsel.delete(c.dataset.bid)})}else if(el.dataset.bid){el.checked?bsel.add(el.dataset.bid):bsel.delete(el.dataset.bid)}else return;renderBillList()});
@@ -1513,14 +1522,15 @@ function renderSettings(){const d=S.settings,lb=d.lastBackup;
     <div class="row" style="margin-top:12px"><button data-act="setCenter">以目前地圖位置作預設中心</button></div></div>
   <div class="card"><h3>租金及收費</h3><div class="g2">${pf('貨幣符號','currency',d.currency)}${pf('月租繳費日（每月第幾日）','dueDay',d.dueDay,'number','min="1" max="28"')}${pf('預設月租','monthly',d.monthly,'number','min="0"')}${pf('預設日租','daily',d.daily,'number','min="0"')}${pf('時租（每小時）','hourly',d.hourly,'number','min="0"')}${ps('計費單位','unit',d.unit,[[15,'每 15 分鐘'],[30,'每 30 分鐘'],[60,'每小時']])}${pf('免費寬限（分鐘）','grace',d.grace,'number','min="0"')}${pf('每日收費上限（0 為不設）','cap',d.cap,'number','min="0"')}</div></div>
   <div class="card"><h3>合約帳單</h3><div class="g2">${ps('自動開單','autoBill',d.autoBill===false?'0':'1',[['1','開啟：按合約自動開單'],['0','關閉：只在按「補開」時開單']])}${pf('提前幾日開下一期','issueAhead',d.issueAhead||0,'number','min="0" max="60"')}${ps('合約過了完約日而未續約／退租','onExpire',d.onExpire||'roll',[['roll','自動轉為不定期，照舊收費'],['end','自動完結，停止收費']])}</div><p class="muted">開啟後，每次打開系統都會按每份合約補開到本期為止的帳單；月中起租或退租按日計算。新合約的繳費日預設用上面的「月租繳費日」。</p></div>
+  <div class="card"><h3>遲交費</h3><div class="g2">${ps('遲交費','late',d.late?'1':'0',[['0','關閉'],['1','開啟：逾期自動開遲交費帳單']])}${pf('遲交費金額','lateAmt',d.lateAmt,'number','min="0" step="0.01"')}${pf('寬限日數（到期日後）','lateGrace',d.lateGrace,'number','min="0" max="60"')}</div><p class="muted">合約帳單過了到期日加寬限日數，先用預收沖銷後仍未付清，系統自動開一張「遲交費」雜項帳單；每張帳單只收一次，不收可以作廢。只對開啟之後才超過寬限期的帳單收${d.late&&d.lateOn?`（${esc(d.lateOn)} 開啟）`:''}。</p></div>
   <div class="card"><h3>車位預設尺寸</h3><div class="g2">${pf('闊度（米）','w',d.w,'number','step="0.1"')}${pf('長度（米）','h',d.h,'number','step="0.1"')}</div></div>
   <div class="card"><h3>資料及備份</h3><p style="margin-top:0">${lb?`上次備份：${dtTxt(lb)}`:'<b>從未備份。</b>'}共 ${S.spaces.length} 個車位、${S.tenants.length} 位租戶、${S.bills.length} 張帳單。</p>
     <div class="row"><button class="pri" data-act="exportJson">下載備份</button><button data-act="importJson">匯入備份</button><button data-act="csvBills">匯出帳單 CSV</button><button data-act="csvSpaces">匯出車位 CSV</button></div>
     <p class="muted">匯入和清除前，系統都會先自動下載一份目前資料的備份。</p><div class="row">${S.lanes.length?'<button data-act="clearLanes">清除規劃線</button>':''}<button data-act="loadDemo">載入示範資料</button><button class="danger" data-act="wipe">清除全部資料</button></div></div>
   <div class="card"><h3>地圖底圖</h3><p class="muted" style="margin-top:0">預設用 OSM 官方底圖（需經 serve.ps1 網址開啟）。CARTO 底圖需要免費 API key，可在 <a href="https://dashboard.basemaps.carto.com">dashboard.basemaps.carto.com</a> 申請。</p><label class="f">CARTO API key（選填）<input id="ckIn" value="${esc(CK)}" placeholder="貼上後按 Enter" autocomplete="off"></label></div></div>`}
 $('#sets').addEventListener('change',e=>{if(e.target.id==='ckIn'){CK=e.target.value.trim();try{localStorage.setItem(KEY+'-ck',CK)}catch(x){}carto.setUrl(cu('rastertiles/voyager'));cartoL.setUrl(cu('light_all'));return toast(CK?'已儲存 CARTO API key':'已移除 CARTO API key')}
-  const f=e.target.dataset.f;if(!f)return;let v=e.target.value;if(['dueDay','w','h','monthly','daily','hourly','grace','unit','cap','issueAhead'].includes(f))v=+v||0;if(f==='autoBill')v=v==='1';
-  setTimeout(()=>commit(()=>{const old=S.settings[f];S.settings[f]=v;if(f==='autoBill'&&v||f==='issueAhead')issueBills();if(f==='region'){if(S.settings.currency===REG[old]?.cur)S.settings.currency=REG[v].cur}},'設定已儲存',{label:'修改設定'}),0)});
+  const f=e.target.dataset.f;if(!f)return;let v=e.target.value;if(['dueDay','w','h','monthly','daily','hourly','grace','unit','cap','issueAhead','lateAmt','lateGrace'].includes(f))v=+v||0;if(f==='autoBill'||f==='late')v=v==='1';
+  setTimeout(()=>commit(()=>{const old=S.settings[f];S.settings[f]=v;if(f==='autoBill'&&v||f==='issueAhead')issueBills();if(f==='late')S.settings.lateOn=v?(old?S.settings.lateOn||today():today()):'';if(/^late/.test(f))lateFees();if(f==='region'){if(S.settings.currency===REG[old]?.cur)S.settings.currency=REG[v].cur}},'設定已儲存',{label:'修改設定'}),0)});
 
 function renderView(){({dash:renderDash,spaces:renderSpaces,tenants:renderTenants,leases:renderLeases,sess:renderSess,bills:renderBills,settings:renderSettings})[view]?.();locNode($('#v-'+view))}
 // <html lang> follows the region; renderAll runs after every change, so new car parks, imports, undo and the settings switch all update it
