@@ -10,6 +10,9 @@
 | `serve.ps1` | Windows 本機伺服器（PowerShell HttpListener，預設 localhost:8000，佔用時自動換埠） |
 | `start.bat` | 雙擊啟動 `serve.ps1` |
 | `docs/帳務規則.md` | 已確認的帳務及臨停規則 |
+| `docs/交接.md` | 交接文件：資料結構、程式地圖、決定紀錄、未完成事項 |
+| `CLAUDE.md` | 給 Claude Code 的工作規則 |
+| `tests/` | Playwright 測試（`python tests/run_all.py`，見 CLAUDE.md） |
 
 ## 使用
 
